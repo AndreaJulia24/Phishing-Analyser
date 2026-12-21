@@ -69,7 +69,7 @@ __pycache__/
 *.pyc
 *.pt
 *.pth
-
+*requirements.txt
 # Firebase service account kulcsok (SOHA ne kerüljenek fel!)
 *serviceAccount*.json
 *service-account*.json
