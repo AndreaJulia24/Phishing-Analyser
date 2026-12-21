@@ -58,3 +58,14 @@ exports/
 .DS_Store
 Thumbs.db
 Desktop.ini
+# ML / Python (machine_learning mappa)
+machine_learning/.venv/
+machine_learning/data/raw/
+machine_learning/data/processed/
+machine_learning/**/__pycache__/
+machine_learning/.ipynb_checkpoints/
+.ipynb_checkpoints/
+__pycache__/
+*.pyc
+*.pt
+*.pth
