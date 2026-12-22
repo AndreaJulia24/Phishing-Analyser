@@ -14,7 +14,7 @@ app.use(express.json());
 console.log(`[Adatbázis] Betöltve ${F.HIGH_RISK_COUNTRY_CODES.length} db kockázatos országkód.`);
 
 // ==========================================
-// 1. TECHNIKAI URL MODUL (P1 - P7)
+// 1. TECHNIKAI URL MODUL (P1 - P7 pontoz, P8 - P11 csak jelzés és a háló bemenete)
 // ==========================================
 function evaluateUrlFeatures(url, t) {
     let flags = [];
@@ -45,6 +45,14 @@ function evaluateUrlFeatures(url, t) {
     let norm_https = F.hasHttps(url) ? 0.0 : 1.0;
     let P7 = norm_https * 15;
     if (norm_https === 1.0) flags.push(t.urlNoHttps);
+
+    // P8 - P11: pontot nem adnak, így a szabályalapú pontszám változatlan
+    if (F.isShortenedUrl(url)) flags.push(t.urlShortener);
+    if (F.hasSuspiciousTld(url)) flags.push(t.urlSuspiciousTld);
+    const digit_ratio = F.countDigitRatio(url);
+    if (digit_ratio > 0.2) flags.push(t.urlDigits(Math.round(digit_ratio * 100)));
+    const path_depth = F.countPathDepth(url);
+    if (path_depth > 4) flags.push(t.urlPathDepth(path_depth));
 
     const score = P1 + P2 + P3 + P4 + P5 + P6 + P7;
     return { score: Number(score.toFixed(2)), flags };
@@ -105,7 +113,7 @@ function evaluatePhoneFeatures(phoneStr, t) {
 }
 
 // ==========================================
-// 3. SZÖVEG ELEMZŐ MODUL (T1 - T9)
+// 3. SZÖVEG ELEMZŐ MODUL (T1 - T9 pontoz, T10 - T12 csak jelzés és a háló bemenete)
 // ==========================================
 function evaluateTextFeatures(text, t) {
     let flags = [];
@@ -140,6 +148,11 @@ function evaluateTextFeatures(text, t) {
     let uppercase_ratio = F.countUppercaseRatio(text);
     let T8 = F.normalize(uppercase_ratio, 0.0, 0.4) * 5;
     if (uppercase_ratio > 0.2) flags.push(t.textUppercase(Math.round(uppercase_ratio * 100)));
+
+    // T10 - T11: pontot nem adnak (a T12 telefonszámot lentebb külön modul vizsgálja)
+    const exclamation_count = F.countExclamations(text);
+    if (exclamation_count >= 3) flags.push(t.textExclamations(exclamation_count));
+    if (F.hasMoneyAmount(text)) flags.push(t.textMoney);
 
     // Beágyazott linkek vizsgálata
     let urls = F.extractURLs(text);

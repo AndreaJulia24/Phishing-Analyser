@@ -10,13 +10,17 @@ const MESSAGES = {
     verdictPhishing: "Adathalász",
     cleanIndicators: "Nem találtunk gyanús indikátort.",
 
-    // URL modul (P1 - P7)
+    // URL modul (P1 - P11)
     urlLong: (len) => `Hosszú URL cím (${len} karakter)`,
     urlSubdomains: (count) => `Többszörös aldomain struktúra (${count} aldomain)`,
     urlKeywords: (count) => `Gyanús kulcsszavak az URL-ben (${count} db)`,
     urlIp: "Közvetlen IP-cím használata domain név helyett",
     urlSpecialChars: (count) => `Magas speciális karakterszám az URL-ben (${count} db)`,
     urlNoHttps: "Hiányzó HTTPS titkosítás",
+    urlShortener: "Linkrövidítő használata, a valódi cél rejtve van",
+    urlSuspiciousTld: "Csalásoknál gyakori domain végződés",
+    urlDigits: (pct) => `Sok számjegy az URL-ben (${pct}%)`,
+    urlPathDepth: (count) => `Mély útvonal az URL-ben (${count} szint)`,
 
     // Telefonszám modul (PH1 - PH6)
     phoneHighRiskZone: (code, country) => `PH1: Magas kockázatú körzet / VoIP zóna (${code} - ${country})`,
@@ -28,7 +32,7 @@ const MESSAGES = {
     phoneNonNumeric: (count) => `PH6: Gyanús nem-numerikus karakterek (${count} db)`,
     phoneClean: "Standard, érvényes telefonszám (tiszta adat).",
 
-    // Szöveg modul (T1 - T9)
+    // Szöveg modul (T1 - T12)
     textUrgent: (count) => `Sürgető hangvétel és határidőre utaló kifejezések (${count} db)`,
     textFear: (count) => `Félelemkeltő és fenyegető szavak észlelése (${count} db)`,
     textAuthority: (count) => `Hivatalos szervre vagy biztonsági csapatra való hivatkozás (${count} db)`,
@@ -36,6 +40,8 @@ const MESSAGES = {
     textCta: (count) => `Közvetlen cselekvésre ösztönző felhívás (${count} db)`,
     textPersonalInfo: (count) => `Azonosító vagy fiók-hitelesítés kérése (${count} db)`,
     textUppercase: (pct) => `Figyelemfelkeltő nagybetűhasználat (${pct}%)`,
+    textExclamations: (count) => `Sok felkiáltójel (${count} db)`,
+    textMoney: "Pénzösszeg szerepel a szövegben",
     textEmbeddedUrls: (count) => `Beágyazott link(ek) azonosítva (${count} db)`,
     textLinkCheck: (url, flags) => `Link ellenőrzés [${url}]: ${flags}`,
     textPhoneCheck: (phone, flags) => `Beágyazott telefonszám vizsgálat [${phone}]: ${flags}`,
@@ -59,13 +65,17 @@ const MESSAGES = {
     verdictPhishing: "Phishing",
     cleanIndicators: "No suspicious indicators detected.",
 
-    // URL module (P1 - P7)
+    // URL module (P1 - P11)
     urlLong: (len) => `Long URL address (${len} characters)`,
     urlSubdomains: (count) => `Multiple subdomain structure (${count} subdomains)`,
     urlKeywords: (count) => `Suspicious keywords in URL (${count} matches)`,
     urlIp: "Direct IP address used instead of domain name",
     urlSpecialChars: (count) => `High special character count in URL (${count} characters)`,
     urlNoHttps: "Missing HTTPS encryption",
+    urlShortener: "Link shortener used, the real destination is hidden",
+    urlSuspiciousTld: "Domain ending often used in scams",
+    urlDigits: (pct) => `Many digits in the URL (${pct}%)`,
+    urlPathDepth: (count) => `Deep path in the URL (${count} levels)`,
 
     // Phone module (PH1 - PH6)
     phoneHighRiskZone: (code, country) => `PH1: High-risk caller / VoIP zone (${code} - ${country})`,
@@ -77,7 +87,7 @@ const MESSAGES = {
     phoneNonNumeric: (count) => `PH6: Suspicious non-numeric characters (${count} items)`,
     phoneClean: "Standard, verified telephone number (clean record).",
 
-    // Text module (T1 - T9)
+    // Text module (T1 - T12)
     textUrgent: (count) => `Urgent tone and deadline manipulation terms (${count} items)`,
     textFear: (count) => `Fear-inducing and threatening language detected (${count} items)`,
     textAuthority: (count) => `Impersonation of official authorities or security staff (${count} items)`,
@@ -85,6 +95,8 @@ const MESSAGES = {
     textCta: (count) => `Direct call-to-action indicators (${count} items)`,
     textPersonalInfo: (count) => `Credential or personal information harvesting request (${count} items)`,
     textUppercase: (pct) => `Aggressive capital letter usage (${pct}%)`,
+    textExclamations: (count) => `Many exclamation marks (${count})`,
+    textMoney: "The text mentions an amount of money",
     textEmbeddedUrls: (count) => `Embedded link(s) detected (${count} items)`,
     textLinkCheck: (url, flags) => `Link verification [${url}]: ${flags}`,
     textPhoneCheck: (phone, flags) => `Embedded phone scan [${phone}]: ${flags}`,
@@ -108,13 +120,17 @@ const MESSAGES = {
     verdictPhishing: "Phishing",
     cleanIndicators: "Nu s-au identificat indicatori suspecți.",
 
-    // Modul URL (P1 - P7)
+    // Modul URL (P1 - P11)
     urlLong: (len) => `Adresă URL lungă (${len} caractere)`,
     urlSubdomains: (count) => `Structură de subdomenii multiple (${count} subdomenii)`,
     urlKeywords: (count) => `Cuvinte-cheie suspecte în URL (${count} potriviri)`,
     urlIp: "Adresă IP directă utilizată în locul unui nume de domeniu",
     urlSpecialChars: (count) => `Număr ridicat de caractere speciale în URL (${count} caractere)`,
     urlNoHttps: "Lipsește criptarea HTTPS securizată",
+    urlShortener: "Link scurtat, destinația reală este ascunsă",
+    urlSuspiciousTld: "Terminație de domeniu frecventă în înșelătorii",
+    urlDigits: (pct) => `Multe cifre în URL (${pct}%)`,
+    urlPathDepth: (count) => `Cale adâncă în URL (${count} niveluri)`,
 
     // Modul Telefon (PH1 - PH6)
     phoneHighRiskZone: (code, country) => `PH1: Zonă cu risc ridicat / prefix VoIP (${code} - ${country})`,
@@ -126,7 +142,7 @@ const MESSAGES = {
     phoneNonNumeric: (count) => `PH6: Caractere non-numerice suspecte (${count} elemente)`,
     phoneClean: "Număr standard, validat (date sigure).",
 
-    // Modul Text (T1 - T9)
+    // Modul Text (T1 - T12)
     textUrgent: (count) => `Ton urgent și expresii de constrângere de timp (${count} elemente)`,
     textFear: (count) => `Limbaj amenințător și inducere de panică detectate (${count} elemente)`,
     textAuthority: (count) => `Referire suspectă la autorități sau echipe de securitate (${count} elemente)`,
@@ -134,6 +150,8 @@ const MESSAGES = {
     textCta: (count) => `Îndemn direct la acțiune imediată (${count} elemente)`,
     textPersonalInfo: (count) => `Solicitare de date de identificare sau date confidențiale (${count} elemente)`,
     textUppercase: (pct) => `Utilizare excesivă a literelor mari (${pct}%)`,
+    textExclamations: (count) => `Multe semne de exclamare (${count})`,
+    textMoney: "Textul menționează o sumă de bani",
     textEmbeddedUrls: (count) => `Link(uri) integrate identificate (${count} elemente)`,
     textLinkCheck: (url, flags) => `Verificare link [${url}]: ${flags}`,
     textPhoneCheck: (phone, flags) => `Scanare număr integrat [${phone}]: ${flags}`,

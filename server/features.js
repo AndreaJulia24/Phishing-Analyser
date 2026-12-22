@@ -3,7 +3,7 @@ const path = require('path');
 const fs = require('fs');
 
 // Növelni kell, ha bármelyik feature vagy szótár változik, és utána újra kell tanítani a hálót.
-const FEATURE_VERSION = 1;
+const FEATURE_VERSION = 2;
 
 // ==========================================
 // KÜLSŐ JSON ADATOK BETÖLTÉSE
@@ -21,6 +21,14 @@ const PREMIUM_RATE_PREFIXES = ["0900", "0903", "089", "+40900", "+3690"];
 
 // A T6 (cselekvésre felszólítás) kifejezései
 const CTA_PHRASES = ["click the link", "click here", "verify your account", "restore access"];
+
+// P8: ismert linkrövidítők
+const URL_SHORTENERS = ["bit.ly", "tinyurl.com", "t.co", "goo.gl", "ow.ly", "is.gd", "buff.ly",
+                        "rebrand.ly", "cutt.ly", "shorturl.at", "rb.gy", "tiny.cc", "s.id", "v.gd"];
+
+// P9: csalásoknál gyakran használt, olcsó vagy ingyenes domain végződések
+const SUSPICIOUS_TLDS = ["xyz", "top", "tk", "ml", "ga", "cf", "gq", "club", "icu", "buzz", "click",
+                         "link", "work", "rest", "cam", "monster", "live", "online", "site", "shop", "vip"];
 
 let DICTIONARIES = {
     suspicious: [],
@@ -133,12 +141,53 @@ function countRepeatedPatterns(digits) {
     return repeats;
 }
 
+// Csak a gépnév, kisbetűvel (a ?, # és a felhasználónév@ rész nélkül)
+function extractHost(url) {
+    return (extractDomain(url) || '').split(/[?#]/)[0].split('@').pop().toLowerCase();
+}
+
+function isShortenedUrl(url) {
+    const host = extractHost(url);
+    return URL_SHORTENERS.some(s => host === s || host.endsWith('.' + s));
+}
+
+function hasSuspiciousTld(url) {
+    return SUSPICIOUS_TLDS.includes(extractHost(url).split('.').pop());
+}
+
+function countDigitRatio(text) {
+    return text.length > 0 ? (text.match(/\d/g) || []).length / text.length : 0;
+}
+
+// Hány mappa/fájl van a domain után: https://a.com/b/c -> 2
+function countPathDepth(url) {
+    const path = url.replace(/^https?:\/\//i, '').split(/[?#]/)[0];
+    return path.split('/').slice(1).filter(Boolean).length;
+}
+
+function countExclamations(text) {
+    return (text.match(/!/g) || []).length;
+}
+
+// Pénzösszeg: szám és pénznem egymás mellett ($500, 200 RON, 5 000 Ft)
+function hasMoneyAmount(text) {
+    return /(?:[$€£]|\b(?:usd|eur|gbp|ron|huf))\s?\d/i.test(text)
+        || /\d\s?(?:[$€£]|(?:usd|eur|euro|euró|gbp|ron|lei|huf|forint|dollars?|pounds?)(?![a-z]))/i.test(text)
+        || /\d\s?Ft(?![a-z])/.test(text);
+}
+
+// A linkekben lévő számsorok nem telefonszámok, ezért a linkeket előbb kivesszük
+function hasPhoneNumber(text) {
+    return extractPhoneNumbers(text.replace(/https?:\/\/[^\s]+/gi, ' ')).length > 0;
+}
+
 // ==========================================
 // FEATURE VEKTOROK A HÁLÓNAK (0-1 közötti értékek, súlyozás nélkül)
 // ==========================================
 
 const URL_FEATURE_NAMES = ['P1_url_hossz', 'P2_domain_hossz', 'P3_subdomainek', 'P4_kulcsszavak',
-                           'P5_ip_cim', 'P6_spec_karakterek', 'P7_nincs_https'];
+                           'P5_ip_cim', 'P6_spec_karakterek', 'P7_nincs_https',
+                           'P8_linkrovidito', 'P9_gyanus_vegzodes', 'P10_szamjegy_arany', 'P11_utvonal_melyseg'];
 
 function urlFeatureVector(url) {
     const domain = extractDomain(url) || '';
@@ -149,12 +198,17 @@ function urlFeatureVector(url) {
         normalize(countKeywords(url, DICTIONARIES.suspicious), 0, 3),
         isIpAddress(domain) ? 1 : 0,
         normalize(countSpecialCharacters(url), 0, 5),
-        hasHttps(url) ? 0 : 1
+        hasHttps(url) ? 0 : 1,
+        isShortenedUrl(url) ? 1 : 0,
+        hasSuspiciousTld(url) ? 1 : 0,
+        normalize(countDigitRatio(url), 0, 0.3),
+        normalize(countPathDepth(url), 0, 6)
     ];
 }
 
 const TEXT_FEATURE_NAMES = ['T1_hossz', 'T2_surgetes', 'T3_felelemkeltes', 'T4_tekintely',
-                            'T5_penzugyi', 'T6_cta', 'T7_szemelyes_adat', 'T8_nagybetuk', 'T9_van_link'];
+                            'T5_penzugyi', 'T6_cta', 'T7_szemelyes_adat', 'T8_nagybetuk', 'T9_van_link',
+                            'T10_felkialtojelek', 'T11_penzosszeg', 'T12_telefonszam'];
 
 function textFeatureVector(text) {
     return [
@@ -166,7 +220,10 @@ function textFeatureVector(text) {
         normalize(countKeywords(text, CTA_PHRASES), 0, 2),
         normalize(countKeywords(text, DICTIONARIES.personal_info), 0, 3),
         normalize(countUppercaseRatio(text), 0, 0.4),
-        extractURLs(text).length > 0 ? 1 : 0
+        extractURLs(text).length > 0 ? 1 : 0,
+        normalize(countExclamations(text), 0, 5),
+        hasMoneyAmount(text) ? 1 : 0,
+        hasPhoneNumber(text) ? 1 : 0
     ];
 }
 
@@ -176,5 +233,7 @@ module.exports = {
     normalize, isURL, extractURLs, extractPhoneNumbers, extractDomain, countSubdomains,
     isIpAddress, hasHttps, countSpecialCharacters, countUppercaseRatio, countKeywords,
     isPhoneNumber, isEmailFormat, countRepeatedPatterns,
+    isShortenedUrl, hasSuspiciousTld, countDigitRatio, countPathDepth,
+    countExclamations, hasMoneyAmount, hasPhoneNumber,
     urlFeatureVector, textFeatureVector
 };
