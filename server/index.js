@@ -1,8 +1,7 @@
 const express = require('express');
 const cors = require('cors');
-const path = require('path');
-const fs = require('fs');
 const MESSAGES = require('./messages');
+const F = require('./features');
 
 const app = express();
 const PORT = process.env.PORT || 5001; // A tárhelyszolgáltató (pl. Render) a PORT változóban adja meg a portot
@@ -12,132 +11,7 @@ let scanHistory = [];
 app.use(cors());
 app.use(express.json());
 
-// ==========================================
-// KÜLSŐ JSON ADATOK BETÖLTÉSE
-// ==========================================
-
-let HIGH_RISK_COUNTRY_CODES = [];
-const phoneDataPath = path.join(__dirname, 'data', 'phone_fraud.json');
-try {
-    HIGH_RISK_COUNTRY_CODES = JSON.parse(fs.readFileSync(phoneDataPath, 'utf-8'));
-    console.log(`[Adatbázis] Sikeresen betöltve ${HIGH_RISK_COUNTRY_CODES.length} db kockázatos országkód.`);
-} catch (err) {
-    console.error('[Adatbázis] Hiba a telefonszám adatbázis betöltésekor:', err.message);
-}
-
-const PREMIUM_RATE_PREFIXES = ["0900", "0903", "089", "+40900", "+3690"];
-
-let DICTIONARIES = {
-    suspicious: [],
-    fear: [],
-    authority: [],
-    financial: [],
-    personal_info: []
-};
-
-const dictPath = path.join(__dirname, 'data', 'suspicious_keywords.json');
-try {
-    DICTIONARIES = JSON.parse(fs.readFileSync(dictPath, 'utf-8'));
-    console.log('[Adatbázis] Kiberbiztonsági szótárak sikeresen betöltve a suspicious_keywords.json-ból.');
-} catch (err) {
-    console.error('[Adatbázis] Hiba a suspicious_keywords.json betöltésekor:', err.message);
-}
-
-// ==========================================
-// SEGÉDFÜGGVÉNYEK & NORMALIZÁLÁS
-// ==========================================
-
-function normalize(x, x_min, x_max) {
-    if (x <= x_min) return 0.0;
-    if (x >= x_max) return 1.0;
-    return (x - x_min) / (x_max - x_min);
-}
-
-function isURL(data) {
-    const urlPattern = /^(https?:\/\/)?([\w-]+(\.[\w-]+)+)([\w.,@?^=%&:/~+#-]*[\w@?^=%&/~+#-])?$/i;
-    return urlPattern.test(data.trim());
-}
-
-function extractURLs(text) {
-    const urlPattern = /(https?:\/\/[^\s]+)/gi;
-    return text.match(urlPattern) || [];
-}
-
-function extractPhoneNumbers(text) {
-    const phonePattern = /(\+?[0-9]{1,4}[\s\-]*(?:\([0-9]{1,4}\)[\s\-]*)?[0-9]{2,4}[\s\-]?[0-9]{2,4}[\s\-]?[0-9]{2,4})/g;
-    const matches = text.match(phonePattern) || [];
-    return matches.filter(p => p.replace(/\D/g, '').length >= 7);
-}
-
-function extractDomain(url) {
-    const domainPattern = /^(?:https?:\/\/)?(?:www\.)?([^\/:]+)/i;
-    const match = url.match(domainPattern);
-    return match ? match[1] : null;
-}
-
-function countSubdomains(url) {
-    const domain = extractDomain(url);
-    if (!domain) return 0;
-    const subdomainParts = domain.split('.');
-    const count = subdomainParts.length - 2;
-    return count > 0 ? count : 0;
-}
-
-function isIpAddress(domain) {
-    if (!domain) return false;
-    const ipPattern = /^(?:\d{1,3}\.){3}\d{1,3}$/;
-    return ipPattern.test(domain);
-}
-
-function hasHttps(url) {
-    return url.toLowerCase().startsWith("https://");
-}
-
-function countSpecialCharacters(url) {
-    const specialCharPattern = /[!@#$%^&*(),.?":{}|<>]/g;
-    const matches = url.match(specialCharPattern);
-    return matches ? matches.length : 0;
-}
-
-function countUppercaseRatio(text) {
-    const letters = (text.match(/[a-zA-ZáéíóöőúüűÁÉÍÓÖŐÚÜŰ]/g) || []).length;
-    const uppercaseCount = (text.match(/[A-Z]/g) || []).length;
-    return letters > 0 ? uppercaseCount / letters : 0;
-}
-
-function countKeywords(text, keywords = []) {
-    if (!text || !keywords.length) return 0;
-    const lowerText = text.toLowerCase();
-    let count = 0;
-    for (const kw of keywords) {
-        if (lowerText.includes(kw.toLowerCase())) {
-            count++;
-        }
-    }
-    return count;
-}
-
-function isPhoneNumber(data) {
-    const cleaned = data.trim().replace(/[\s\-\(\)\.]/g, '');
-    const phonePattern = /^(\+?[0-9]{7,15})$/;
-    return phonePattern.test(cleaned);
-}
-
-function isEmailFormat(text) {
-    const lower = text.toLowerCase();
-    return (lower.includes("from:") || lower.includes("subject:") || lower.includes("to:"));
-}
-
-function countRepeatedPatterns(digits) {
-    let repeats = 0;
-    const matchSame = digits.match(/(.)\1{2,}/g);
-    if (matchSame) repeats += matchSame.length;
-    const sequences = ["0123", "1234", "2345", "3456", "4567", "5678", "6789"];
-    for (const seq of sequences) {
-        if (digits.includes(seq)) repeats++;
-    }
-    return repeats;
-}
+console.log(`[Adatbázis] Betöltve ${F.HIGH_RISK_COUNTRY_CODES.length} db kockázatos országkód.`);
 
 // ==========================================
 // 1. TECHNIKAI URL MODUL (P1 - P7)
@@ -146,29 +20,29 @@ function evaluateUrlFeatures(url, t) {
     let flags = [];
 
     let raw_url_length = url.length;
-    let P1 = normalize(raw_url_length, 20, 120) * 10;
+    let P1 = F.normalize(raw_url_length, 20, 120) * 10;
     if (raw_url_length > 60) flags.push(t.urlLong(raw_url_length));
 
-    let domain = extractDomain(url) || '';
-    let P2 = normalize(domain.length, 5, 40) * 5;
+    let domain = F.extractDomain(url) || '';
+    let P2 = F.normalize(domain.length, 5, 40) * 5;
 
-    let raw_subdomain_count = countSubdomains(url);
-    let P3 = normalize(raw_subdomain_count, 0, 4) * 15;
+    let raw_subdomain_count = F.countSubdomains(url);
+    let P3 = F.normalize(raw_subdomain_count, 0, 4) * 15;
     if (raw_subdomain_count >= 2) flags.push(t.urlSubdomains(raw_subdomain_count));
 
-    let raw_suspicious_keyword_count = countKeywords(url, DICTIONARIES.suspicious);
-    let P4 = normalize(raw_suspicious_keyword_count, 0, 3) * 20;
+    let raw_suspicious_keyword_count = F.countKeywords(url, F.DICTIONARIES.suspicious);
+    let P4 = F.normalize(raw_suspicious_keyword_count, 0, 3) * 20;
     if (raw_suspicious_keyword_count > 0) flags.push(t.urlKeywords(raw_suspicious_keyword_count));
 
-    let norm_ip = isIpAddress(domain) ? 1.0 : 0.0;
+    let norm_ip = F.isIpAddress(domain) ? 1.0 : 0.0;
     let P5 = norm_ip * 25;
     if (norm_ip === 1.0) flags.push(t.urlIp);
 
-    let raw_special_char_count = countSpecialCharacters(url);
-    let P6 = normalize(raw_special_char_count, 0, 5) * 10;
+    let raw_special_char_count = F.countSpecialCharacters(url);
+    let P6 = F.normalize(raw_special_char_count, 0, 5) * 10;
     if (raw_special_char_count > 3) flags.push(t.urlSpecialChars(raw_special_char_count));
 
-    let norm_https = hasHttps(url) ? 0.0 : 1.0;
+    let norm_https = F.hasHttps(url) ? 0.0 : 1.0;
     let P7 = norm_https * 15;
     if (norm_https === 1.0) flags.push(t.urlNoHttps);
 
@@ -186,7 +60,7 @@ function evaluatePhoneFeatures(phoneStr, t) {
     const normalizedPhone = raw.replace(/[\s\-\(\)\.]/g, '');
     const digitsOnly = raw.replace(/\D/g, '');
 
-    let matchedCountry = HIGH_RISK_COUNTRY_CODES
+    let matchedCountry = F.HIGH_RISK_COUNTRY_CODES
         .sort((a, b) => b.code.length - a.code.length)
         .find(item => normalizedPhone.startsWith(item.code));
 
@@ -197,7 +71,7 @@ function evaluatePhoneFeatures(phoneStr, t) {
         flags.push(t.phoneXaiReason(matchedCountry.reason));
     }
 
-    let isPremium = PREMIUM_RATE_PREFIXES.some(prefix => normalizedPhone.startsWith(prefix) || digitsOnly.startsWith(prefix.replace(/\D/g, '')));
+    let isPremium = F.PREMIUM_RATE_PREFIXES.some(prefix => normalizedPhone.startsWith(prefix) || digitsOnly.startsWith(prefix.replace(/\D/g, '')));
     let norm_PH2 = isPremium ? 1.0 : 0.0;
     let PH2 = norm_PH2 * 25;
     if (norm_PH2 === 1.0) flags.push(t.phonePremium);
@@ -209,15 +83,15 @@ function evaluatePhoneFeatures(phoneStr, t) {
     let lenDiff = 0;
     if (digitsOnly.length < 9) lenDiff = 9 - digitsOnly.length;
     else if (digitsOnly.length > 12) lenDiff = digitsOnly.length - 12;
-    let PH4 = normalize(lenDiff, 0, 4) * 15;
+    let PH4 = F.normalize(lenDiff, 0, 4) * 15;
     if (lenDiff > 0) flags.push(t.phoneLengthDiff(digitsOnly.length));
 
-    let repeatCount = countRepeatedPatterns(digitsOnly);
-    let PH5 = normalize(repeatCount, 0, 3) * 10;
+    let repeatCount = F.countRepeatedPatterns(digitsOnly);
+    let PH5 = F.normalize(repeatCount, 0, 3) * 10;
     if (repeatCount > 0) flags.push(t.phoneSyntheticPattern(repeatCount));
 
     const specialChars = (raw.match(/[^0-9+\s\-()]/g) || []).length;
-    let PH6 = normalize(specialChars, 0, 3) * 10;
+    let PH6 = F.normalize(specialChars, 0, 3) * 10;
     if (specialChars > 0) flags.push(t.phoneNonNumeric(specialChars));
 
     const totalScore = PH1 + PH2 + PH3 + PH4 + PH5 + PH6;
@@ -237,38 +111,38 @@ function evaluateTextFeatures(text, t) {
     let flags = [];
     let embeddedUrlScore = 0.0;
 
-    let T1 = normalize(text.length, 50, 300) * 5;
+    let T1 = F.normalize(text.length, 50, 300) * 5;
 
-    let urgency_count = countKeywords(text, DICTIONARIES.suspicious);
-    let T2 = normalize(urgency_count, 0, 3) * 15;
+    let urgency_count = F.countKeywords(text, F.DICTIONARIES.suspicious);
+    let T2 = F.normalize(urgency_count, 0, 3) * 15;
     if (urgency_count > 0) flags.push(t.textUrgent(urgency_count));
 
-    let fear_count = countKeywords(text, DICTIONARIES.fear);
-    let T3 = normalize(fear_count, 0, 3) * 15;
+    let fear_count = F.countKeywords(text, F.DICTIONARIES.fear);
+    let T3 = F.normalize(fear_count, 0, 3) * 15;
     if (fear_count > 0) flags.push(t.textFear(fear_count));
 
-    let authority_count = countKeywords(text, DICTIONARIES.authority);
-    let T4 = normalize(authority_count, 0, 3) * 10;
+    let authority_count = F.countKeywords(text, F.DICTIONARIES.authority);
+    let T4 = F.normalize(authority_count, 0, 3) * 10;
     if (authority_count > 0) flags.push(t.textAuthority(authority_count));
 
-    let financial_count = countKeywords(text, DICTIONARIES.financial);
-    let T5 = normalize(financial_count, 0, 3) * 15;
+    let financial_count = F.countKeywords(text, F.DICTIONARIES.financial);
+    let T5 = F.normalize(financial_count, 0, 3) * 15;
     if (financial_count > 0) flags.push(t.textFinancial(financial_count));
 
-    let call_to_action_count = countKeywords(text, ["click the link", "click here", "verify your account", "restore access"]);
-    let T6 = normalize(call_to_action_count, 0, 2) * 10;
+    let call_to_action_count = F.countKeywords(text, F.CTA_PHRASES);
+    let T6 = F.normalize(call_to_action_count, 0, 2) * 10;
     if (call_to_action_count > 0) flags.push(t.textCta(call_to_action_count));
 
-    let personal_info_count = countKeywords(text, DICTIONARIES.personal_info);
-    let T7 = normalize(personal_info_count, 0, 3) * 20;
+    let personal_info_count = F.countKeywords(text, F.DICTIONARIES.personal_info);
+    let T7 = F.normalize(personal_info_count, 0, 3) * 20;
     if (personal_info_count > 0) flags.push(t.textPersonalInfo(personal_info_count));
 
-    let uppercase_ratio = countUppercaseRatio(text);
-    let T8 = normalize(uppercase_ratio, 0.0, 0.4) * 5;
+    let uppercase_ratio = F.countUppercaseRatio(text);
+    let T8 = F.normalize(uppercase_ratio, 0.0, 0.4) * 5;
     if (uppercase_ratio > 0.2) flags.push(t.textUppercase(Math.round(uppercase_ratio * 100)));
 
     // Beágyazott linkek vizsgálata
-    let urls = extractURLs(text);
+    let urls = F.extractURLs(text);
     let T9 = 0.0;
     if (urls.length > 0) {
         T9 = 5.0;
@@ -282,7 +156,7 @@ function evaluateTextFeatures(text, t) {
 
     // Beágyazott telefonszámok vizsgálata
     let embeddedPhoneScore = 0.0;
-    let phones = extractPhoneNumbers(text);
+    let phones = F.extractPhoneNumbers(text);
     if (phones && phones.length > 0) {
         phones.forEach(p => {
             const phoneEval = evaluatePhoneFeatures(p, t);
@@ -385,19 +259,19 @@ function PhishingAnalyser(target_data, lang = 'hu') {
 
     const cleanInput = target_data.trim();
 
-    if (isPhoneNumber(cleanInput)) {
+    if (F.isPhoneNumber(cleanInput)) {
         detectedType = t.typePhone;
         const res = evaluatePhoneFeatures(cleanInput, t);
         risk_score = res.score;
         allFlags = res.flags;
         breakdown = res.breakdown;
-    } else if (isEmailFormat(cleanInput)) {
+    } else if (F.isEmailFormat(cleanInput)) {
         detectedType = t.typeEmail;
         const res = evaluateEmailFeatures(cleanInput, t);
         risk_score = res.score;
         allFlags = res.flags;
         breakdown = res.breakdown;
-    } else if (isURL(cleanInput)) {
+    } else if (F.isURL(cleanInput)) {
         detectedType = t.typeUrl;
         const res = evaluateUrlFeatures(cleanInput, t);
         risk_score = res.score;
@@ -491,3 +365,7 @@ if (require.main === module) app.listen(PORT, () => {
 });
 
 module.exports = app;
+// A tanító adatok előkészítése (1.2) is ezeket használja
+module.exports.PhishingAnalyser = PhishingAnalyser;
+module.exports.evaluateUrlFeatures = evaluateUrlFeatures;
+module.exports.evaluateTextFeatures = evaluateTextFeatures;
