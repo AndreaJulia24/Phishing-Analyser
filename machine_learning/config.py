@@ -2,7 +2,7 @@
 from dataclasses import dataclass, field, asdict
 from typing import List, Tuple
 
-ACTIVATIONS = ("relu", "leaky_relu", "tanh", "sigmoid", "elu", "silu")
+ACTIVATIONS = ("relu", "leaky_relu", "tanh", "leaky_tanh", "sigmoid", "elu", "silu")
 OPTIMIZERS = ("adam", "adamw", "sgd", "rmsprop")
 LR_SCHEDULES = ("constant", "linear", "exponential", "cosine")
 MODEL_TYPES = ("url", "text")
