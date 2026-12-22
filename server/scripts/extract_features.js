@@ -1,11 +1,11 @@
-// Kaggle CSV -> feature CSV a háló tanításához.
+// Kaggle CSV -> feature CSV for training the network.
 //
-// Használat (a projekt főmappájából):
+// Usage (from the project root):
 //   node server/scripts/extract_features.js url
 //   node server/scripts/extract_features.js text
 //
-// Bemenet:  machine_learning/data/raw/        (almappákban is keresi a fájlokat)
-// Kimenet:  machine_learning/data/processed/  urls_features.csv, texts_features.csv
+// Input:   machine_learning/data/raw/        (subfolders are searched too)
+// Output:  machine_learning/data/processed/  urls_features.csv, texts_features.csv
 
 const fs = require('fs');
 const path = require('path');
@@ -22,7 +22,7 @@ const RAW_DIR = path.join(ML_DATA, 'raw');
 const OUT_DIR = path.join(ML_DATA, 'processed');
 
 // ==========================================
-// BEÁLLÍTÁSOK: melyik fájl, melyik oszlop, mit jelent a címke
+// CONFIG: which file, which column, what the label means
 // ==========================================
 const EMAIL = { textColumns: ['subject', 'body'], labelColumn: 'label', labels: { '1': 1, '0': 0 } };
 
@@ -34,7 +34,7 @@ const CONFIG = {
         vector: F.urlFeatureVector,
         ruleScore: url => evaluateUrlFeatures(url, t).score,
         sources: [
-            // A "defacement" és a "malware" nem adathalászat, ezért kimarad.
+            // "defacement" and "malware" are not phishing, so they are skipped.
             { file: 'malicious_phish', textColumns: ['url'], labelColumn: 'type', labels: { phishing: 1, benign: 0 } }
         ]
     },
@@ -44,8 +44,8 @@ const CONFIG = {
         prepare: text => text,
         vector: F.textFeatureVector,
         ruleScore: text => evaluateTextFeatures(text, t).pureTextScore,
-        // Kimarad: phishing_email, Enron, Ling. Ezekben minden kisbetűs és a linkek is
-        // szét vannak szedve, így a T8 (nagybetűk) és a T9 (van link) mindig 0 lenne.
+        // Left out: phishing_email, Enron, Ling. They are all lowercase and their links are
+        // broken apart, so T8 (capital letters) and T9 (has link) would always be 0.
         sources: [
             { file: 'CEAS_08', ...EMAIL },
             { file: 'SpamAssasin', ...EMAIL },
@@ -57,13 +57,13 @@ const CONFIG = {
 };
 
 // ==========================================
-// SEGÉDFÜGGVÉNYEK
+// HELPERS
 // ==========================================
 
-// Az adathalmazban a legtöbb link http(s):// nélkül szerepel, és ez a két osztályban nem
-// egyforma arányú. A háló így az adatgyűjtés módját tanulná meg, nem a csalást.
-// Ezért minden link a címkétől függetlenül, fele-fele arányban kap http:// vagy https://
-// előtagot (a link hash-e alapján, így minden futás ugyanazt adja).
+// Most links in the dataset have no http(s)://, and the share differs between the two
+// classes. The network would learn how the data was collected, not what phishing is.
+// So every link gets http:// or https:// with a 50/50 split, regardless of its label
+// (based on the hash of the link, so every run gives the same result).
 function withNeutralScheme(url) {
     const bare = url.replace(/^https?:\/\//i, '');
     if (!bare) return '';
@@ -74,23 +74,23 @@ function withNeutralScheme(url) {
 function findRawFile(prefix) {
     const hit = fs.readdirSync(RAW_DIR, { recursive: true })
         .find(f => path.basename(f).startsWith(prefix) && f.endsWith('.csv'));
-    if (!hit) throw new Error(`Nem található: ${prefix}*.csv a(z) ${RAW_DIR} mappában`);
+    if (!hit) throw new Error(`Not found: ${prefix}*.csv in ${RAW_DIR}`);
     return path.join(RAW_DIR, hit);
 }
 
-// 1 = csaló, 0 = rendben, null = ismeretlen
+// 1 = phishing, 0 = legit, null = unknown
 function toLabel(value, labels) {
     const key = String(value ?? '').trim().toLowerCase();
     return Object.hasOwn(labels, key) ? labels[key] : null;
 }
 
 // ==========================================
-// FŐ PROGRAM
+// MAIN
 // ==========================================
 async function main() {
     const type = process.argv[2];
     if (!Object.hasOwn(CONFIG, type ?? '')) {
-        console.error('Használat: node server/scripts/extract_features.js url|text');
+        console.error('Usage: node server/scripts/extract_features.js url|text');
         process.exit(1);
     }
     const cfg = CONFIG[type];
@@ -99,21 +99,21 @@ async function main() {
     const summary = [];
 
     for (const src of cfg.sources) {
-        const s = { fájl: src.file, csaló: 0, rendben: 0, üres: 0, duplikált: 0, más_címke: 0 };
+        const s = { file: src.file, phishing: 0, legit: 0, empty: 0, duplicate: 0, other_label: 0 };
         const records = fs.createReadStream(findRawFile(src.file))
             .pipe(parse({ columns: true, bom: true, relax_quotes: true, relax_column_count: true }));
 
         for await (const row of records) {
             const label = toLabel(row[src.labelColumn], src.labels);
-            if (label === null) { s.más_címke++; continue; }
+            if (label === null) { s.other_label++; continue; }
 
             const raw = cfg.prepare(src.textColumns.map(c => row[c] || '').join('\n').trim());
-            if (!raw) { s.üres++; continue; }
-            if (seen.has(raw)) { s.duplikált++; continue; }
+            if (!raw) { s.empty++; continue; }
+            if (seen.has(raw)) { s.duplicate++; continue; }
             seen.add(raw);
 
             rows.push([...cfg.vector(raw).map(v => v.toFixed(6)), cfg.ruleScore(raw).toFixed(2), label]);
-            if (label === 1) s.csaló++; else s.rendben++;
+            if (label === 1) s.phishing++; else s.legit++;
         }
         summary.push(s);
     }
@@ -122,14 +122,14 @@ async function main() {
     const outPath = path.join(OUT_DIR, cfg.output);
     fs.writeFileSync(outPath, stringify(rows, { header: true, columns: [...cfg.names, 'rule_score', 'label'] }));
 
-    const phishing = summary.reduce((n, s) => n + s.csaló, 0);
+    const phishing = summary.reduce((n, s) => n + s.phishing, 0);
     console.table(summary);
-    console.log(`Összesen: ${rows.length} sor, ebből csaló: ${phishing}, rendben: ${rows.length - phishing}`);
-    console.log(`Feature verzió: ${F.FEATURE_VERSION}`);
-    console.log(`Mentve: ${outPath}`);
+    console.log(`Total: ${rows.length} rows, phishing: ${phishing}, legit: ${rows.length - phishing}`);
+    console.log(`Feature version: ${F.FEATURE_VERSION}`);
+    console.log(`Saved: ${outPath}`);
 }
 
 main().catch(err => {
-    console.error('Hiba:', err.message);
+    console.error('Error:', err.message);
     process.exit(1);
 });
