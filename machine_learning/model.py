@@ -41,3 +41,28 @@ class PhishingNet(nn.Module):
     def predict_proba(self, x):
         """Phishing probability between 0 and 1."""
         return torch.sigmoid(self(x))
+
+
+class FinalNet(nn.Module):
+    """(text score, link score) -> 1 output (phishing logit).
+
+    softplus keeps every weight positive. So a more dangerous text or link can only raise
+    the result: a dangerous link never makes a message look safer.
+    """
+
+    SCALE = 4.0   # the incoming logits are roughly between -8 and 8
+
+    def __init__(self, hidden_size: int):
+        super().__init__()
+        self.w1 = nn.Parameter(torch.randn(2, hidden_size) * 0.3 - 1)
+        self.b1 = nn.Parameter(torch.randn(hidden_size))
+        self.w2 = nn.Parameter(torch.randn(hidden_size) * 0.3 - 1)
+        self.b2 = nn.Parameter(torch.zeros(1))
+
+    def forward(self, x):
+        hidden = torch.tanh((x / self.SCALE) @ nn.functional.softplus(self.w1) + self.b1)
+        return hidden @ nn.functional.softplus(self.w2) + self.b2
+
+    @torch.no_grad()
+    def predict_proba(self, x):
+        return torch.sigmoid(self(x))

@@ -1,7 +1,8 @@
 """Trains the networks from the command line.
 
-    python main.py                  all three networks at the same time
+    python main.py                  the three networks at the same time, then the final network
     python main.py --type url       only one of them
+    python main.py --type final     only the final network (it needs the other three)
     python main.py --type email --hidden-layers 32 16 --activation relu --epochs 200
 """
 import argparse
@@ -13,17 +14,17 @@ matplotlib.use("Agg")   # draw to a file, no window
 import matplotlib.pyplot as plt
 import torch
 
-from config import ACTIVATIONS, MODEL_TYPES, NETWORK_SETTINGS, OPTIMIZERS, Config
+from config import ACTIVATIONS, MODEL_TYPES, NETWORK_SETTINGS, OPTIMIZERS, Config, FinalConfig
+from final import MODELS_DIR, train_final
 from train import train
 
 RESULTS_DIR = Path(__file__).parent / "results"
-MODELS_DIR = Path(__file__).parent / "models"
 
 
 def parse_configs():
-    """One Config per network to train."""
+    """One Config per network to train, and whether to train the final network after them."""
     p = argparse.ArgumentParser(description="Train the phishing networks")
-    p.add_argument("--type", choices=MODEL_TYPES, help="leave it out to train all three")
+    p.add_argument("--type", choices=(*MODEL_TYPES, "final"), help="leave it out to train all of them")
     p.add_argument("--hidden-layers", type=int, nargs="+")
     p.add_argument("--activation", choices=ACTIVATIONS)
     p.add_argument("--epochs", type=int)
@@ -33,10 +34,14 @@ def parse_configs():
     p.add_argument("--max-rows", type=int, help="0 = all rows")
     a = p.parse_args()
     typed = {name: value for name, value in vars(a).items() if name != "type" and value is not None}
+    if a.type == "final":
+        if typed:
+            p.error("the settings of the final network are in config.py (FinalConfig)")
+        return [], True
     types = [a.type] if a.type else MODEL_TYPES
     try:
         # Later ones win: Config defaults < NETWORK_SETTINGS < what was typed in
-        return [Config(**{"model_type": t, **NETWORK_SETTINGS.get(t, {}), **typed}) for t in types]
+        return [Config(**{"model_type": t, **NETWORK_SETTINGS.get(t, {}), **typed}) for t in types], not a.type
     except ValueError as err:
         p.error(str(err))
 
@@ -86,12 +91,35 @@ def train_and_save(cfg):
             f"Saved: {plot_path}\nSaved: {model_path}")
 
 
+def train_and_save_final():
+    cfg = FinalConfig()
+    model, history, examples = train_final(
+        cfg, on_epoch=lambda r: print_epoch("final", r) if r.epoch % 25 == 0 else None)
+    best = min(history, key=lambda r: r.val_loss)
+    RESULTS_DIR.mkdir(exist_ok=True)
+    plot_path = RESULTS_DIR / "final_loss.png"
+    model_path = MODELS_DIR / "final.pt"
+    plot_loss(history, best, plot_path, "Loss per epoch: final network")
+    torch.save({"config": cfg.to_dict(), "state": model.state_dict()}, model_path)
+
+    X, y = examples["val_real"]
+    accuracy = ((model.predict_proba(X) > 0.5) == (y > 0.5)).float().mean().item()
+    text_only = ((X[:, 0] > 0) == (y > 0.5)).float().mean().item()
+    print(f"\n=== final network: best epoch {best.epoch} of {len(history)} ===\n"
+          f"val_loss {best.val_loss:.4f}  val_accuracy {best.val_accuracy:.3f}  val_auc {best.val_auc:.3f}\n"
+          f"Real emails only ({len(y)}): accuracy {accuracy:.3f} (email network alone: {text_only:.3f})\n"
+          f"Saved: {plot_path}\nSaved: {model_path}")
+
+
 def main():
-    configs = parse_configs()
+    configs, with_final = parse_configs()
     # Every network gets its own process. Python threads would have to wait for each other.
-    with ProcessPoolExecutor(max_workers=len(configs)) as pool:
-        for summary in list(pool.map(train_and_save, configs)):
-            print(summary)
+    if configs:
+        with ProcessPoolExecutor(max_workers=len(configs)) as pool:
+            for summary in list(pool.map(train_and_save, configs)):
+                print(summary)
+    if with_final:
+        train_and_save_final()
 
 
 if __name__ == "__main__":

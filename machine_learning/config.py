@@ -79,6 +79,31 @@ class Config:
 
 
 @dataclass
+class FinalConfig:
+    """The final network, which combines the text score and the link score."""
+    hidden_size: int = 8
+    epochs: int = 1000
+    learning_rate: float = 0.02
+    early_stopping_patience: int = 50
+    pairs: int = 4800                  # made-up text + link pairs per source (email, SMS)
+    val_split: float = 0.2
+    random_seed: int = 42
+
+    def __post_init__(self):
+        if min(self.hidden_size, self.epochs, self.early_stopping_patience) < 1:
+            raise ValueError("hidden_size, epochs and early_stopping_patience must be at least 1")
+        if self.learning_rate <= 0:
+            raise ValueError("learning_rate must be positive")
+        if self.pairs * self.val_split < 6:
+            raise ValueError("pairs is too small")
+        if not (0 < self.val_split < 0.5):
+            raise ValueError("val_split must be between 0 and 0.5")
+
+    def to_dict(self):
+        return asdict(self)
+
+
+@dataclass
 class SearchConfig:
     """Bayesian optimization: how long to search and between which values.
 
