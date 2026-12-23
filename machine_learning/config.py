@@ -5,7 +5,7 @@ from typing import List, Tuple
 ACTIVATIONS = ("relu", "leaky_relu", "tanh", "leaky_tanh", "sigmoid", "elu", "silu")
 OPTIMIZERS = ("adam", "adamw", "sgd", "rmsprop")
 LR_SCHEDULES = ("constant", "linear", "exponential", "cosine")
-MODEL_TYPES = ("url", "text")
+MODEL_TYPES = ("url", "email", "sms")
 
 # Upper limits: the admin panel will set these values from the web later
 MAX_LAYERS = 4
@@ -16,7 +16,7 @@ MAX_EPOCHS = 500
 @dataclass
 class Config:
     # --- Data ---
-    model_type: str = "url"            # url | text
+    model_type: str = "url"            # url | email | sms
     val_split: float = 0.1             # validation share, taken from the training part
     test_split: float = 0.2            # test share, never used for training
     max_rows: int = 0                  # 0 = all rows; smaller value = faster trial run

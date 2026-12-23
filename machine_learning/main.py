@@ -1,8 +1,8 @@
 """Trains the networks from the command line.
 
-    python main.py                  both networks at the same time
+    python main.py                  all three networks at the same time
     python main.py --type url       only one of them
-    python main.py --type text --hidden-layers 32 16 --activation relu --epochs 200
+    python main.py --type email --hidden-layers 32 16 --activation relu --epochs 200
 """
 import argparse
 from concurrent.futures import ProcessPoolExecutor
@@ -24,7 +24,7 @@ def parse_configs():
     """One Config per network to train."""
     default = Config()
     p = argparse.ArgumentParser(description="Train the phishing networks")
-    p.add_argument("--type", choices=MODEL_TYPES, help="leave it out to train both")
+    p.add_argument("--type", choices=MODEL_TYPES, help="leave it out to train all three")
     p.add_argument("--hidden-layers", type=int, nargs="+", default=default.hidden_layers)
     p.add_argument("--activation", choices=ACTIVATIONS, default=default.activation)
     p.add_argument("--epochs", type=int, default=default.epochs)
@@ -43,8 +43,8 @@ def parse_configs():
 
 
 def print_epoch(name, r):
-    # The name shows which network the line belongs to, because the two print mixed together
-    print(f"[{name:4}] epoch {r.epoch:3d}  train_loss {r.train_loss:.4f}  val_loss {r.val_loss:.4f}  "
+    # The name shows which network the line belongs to, because their lines print mixed together
+    print(f"[{name:5}] epoch {r.epoch:3d}  train_loss {r.train_loss:.4f}  val_loss {r.val_loss:.4f}  "
           f"val_accuracy {r.val_accuracy:.3f}  val_auc {r.val_auc:.3f}", flush=True)
 
 

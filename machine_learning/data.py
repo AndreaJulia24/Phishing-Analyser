@@ -6,7 +6,7 @@ import torch
 from sklearn.model_selection import train_test_split
 
 DATA_DIR = Path(__file__).parent / "data" / "processed"
-FILES = {"url": "urls_features.csv", "text": "texts_features.csv"}
+FILES = {"url": "urls_features.csv", "email": "emails_features.csv", "sms": "sms_features.csv"}
 NOT_FEATURES = ("rule_score", "label")
 
 

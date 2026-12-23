@@ -2,10 +2,11 @@
 //
 // Usage (from the project root):
 //   node server/scripts/extract_features.js url
-//   node server/scripts/extract_features.js text
+//   node server/scripts/extract_features.js email
+//   node server/scripts/extract_features.js sms
 //
 // Input:   machine_learning/data/raw/        (subfolders are searched too)
-// Output:  machine_learning/data/processed/  urls_features.csv, texts_features.csv
+// Output:  machine_learning/data/processed/  urls_features.csv, emails_features.csv, sms_features.csv
 
 const fs = require('fs');
 const path = require('path');
@@ -25,6 +26,14 @@ const OUT_DIR = path.join(ML_DATA, 'processed');
 // CONFIG: which file, which column, what the label means
 // ==========================================
 const EMAIL = { textColumns: ['subject', 'body'], labelColumn: 'label', labels: { '1': 1, '0': 0 } };
+
+// Emails and SMS use the same 12 text features, but each gets its own CSV and its own network.
+const TEXT = {
+    names: F.TEXT_FEATURE_NAMES,
+    prepare: text => text,
+    vector: F.textFeatureVector,
+    ruleScore: text => evaluateTextFeatures(text, t).pureTextScore
+};
 
 const CONFIG = {
     url: {
@@ -46,20 +55,28 @@ const CONFIG = {
             { file: 'top-1m', header: ['rank', 'domain'], textColumns: ['domain'], label: 0, every: 25 }
         ]
     },
-    text: {
-        output: 'texts_features.csv',
-        names: F.TEXT_FEATURE_NAMES,
-        prepare: text => text,
-        vector: F.textFeatureVector,
-        ruleScore: text => evaluateTextFeatures(text, t).pureTextScore,
+    email: {
+        ...TEXT,
+        output: 'emails_features.csv',
         // Left out: phishing_email, Enron, Ling. They are all lowercase and their links are
         // broken apart, so T8 (capital letters) and T9 (has link) would always be 0.
         sources: [
             { file: 'CEAS_08', ...EMAIL },
             { file: 'SpamAssasin', ...EMAIL },
             { file: 'Nazario', ...EMAIL },
-            { file: 'Nigerian_Fraud', ...EMAIL },
-            { file: 'sms_spam_collection', textColumns: ['message'], labelColumn: 'label', labels: { spam: 1, ham: 0 } }
+            { file: 'Nigerian_Fraud', ...EMAIL }
+        ]
+    },
+    sms: {
+        ...TEXT,
+        output: 'sms_features.csv',
+        sources: [
+            // Not UTF-8: read as UTF-8, every pound sign would be lost (T11).
+            // 50 messages are split over the unnamed extra columns, so those are joined back.
+            {
+                file: 'spam.csv', encoding: 'latin1', header: ['label', 'message', 'extra1', 'extra2', 'extra3'],
+                textColumns: ['message', 'extra1', 'extra2', 'extra3'], labelColumn: 'label', labels: { spam: 1, ham: 0 }
+            }
         ]
     }
 };
@@ -100,7 +117,7 @@ function toLabel(value, labels) {
 async function main() {
     const type = process.argv[2];
     if (!Object.hasOwn(CONFIG, type ?? '')) {
-        console.error('Usage: node server/scripts/extract_features.js url|text');
+        console.error('Usage: node server/scripts/extract_features.js url|email|sms');
         process.exit(1);
     }
     const cfg = CONFIG[type];
@@ -110,7 +127,7 @@ async function main() {
 
     for (const src of cfg.sources) {
         const s = { file: src.file, phishing: 0, legit: 0, empty: 0, duplicate: 0, other_label: 0 };
-        const records = fs.createReadStream(findRawFile(src.file))
+        const records = fs.createReadStream(findRawFile(src.file), src.encoding || 'utf8')
             .pipe(parse({ columns: src.header || true, bom: true, relax_quotes: true, relax_column_count: true }));
 
         let rowIndex = -1;
@@ -122,7 +139,7 @@ async function main() {
             if (label === null) { s.other_label++; continue; }
             if (src.fixLabel) label = src.fixLabel(label, rowIndex);
 
-            const raw = cfg.prepare(src.textColumns.map(c => row[c] || '').join('\n').trim());
+            const raw = cfg.prepare(src.textColumns.map(c => row[c]).filter(Boolean).join('\n').trim());
             if (!raw) { s.empty++; continue; }
             if (seen.has(raw)) { s.duplicate++; continue; }
             seen.add(raw);
