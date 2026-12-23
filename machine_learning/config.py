@@ -7,6 +7,12 @@ OPTIMIZERS = ("adam", "adamw", "sgd", "rmsprop")
 LR_SCHEDULES = ("constant", "linear", "exponential", "cosine")
 MODEL_TYPES = ("url", "email", "sms")
 
+# Best settings found so far. Networks not listed here use the defaults of Config.
+# The URL data is 10 times larger, so it can fill a larger network and use larger batches.
+NETWORK_SETTINGS = {
+    "url": dict(hidden_layers=[64, 32], batch_size=512, learning_rate=0.002),
+}
+
 # Upper limits: the admin panel will set these values from the web later
 MAX_LAYERS = 4
 MAX_NEURONS = 64

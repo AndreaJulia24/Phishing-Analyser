@@ -3,7 +3,7 @@ const path = require('path');
 const fs = require('fs');
 
 // Növelni kell, ha bármelyik feature vagy szótár változik, és utána újra kell tanítani a hálót.
-const FEATURE_VERSION = 3;
+const FEATURE_VERSION = 4;
 
 // ==========================================
 // KÜLSŐ JSON ADATOK BETÖLTÉSE
@@ -29,6 +29,20 @@ const URL_SHORTENERS = ["bit.ly", "tinyurl.com", "t.co", "goo.gl", "ow.ly", "is.
 // P9: csalásoknál gyakran használt, olcsó vagy ingyenes domain végződések
 const SUSPICIOUS_TLDS = ["xyz", "top", "tk", "ml", "ga", "cf", "gq", "club", "icu", "buzz", "click",
                          "link", "work", "rest", "cam", "monster", "live", "online", "site", "shop", "vip"];
+
+// P23: belépésre vagy azonosításra utaló szavak egy linkben
+const LOGIN_WORDS = ["login", "logon", "signin", "sign-in", "verify", "secure", "account", "update", "confirm",
+                     "webscr", "password", "wallet", "billing", "invoice", "support", "suspend", "unlock",
+                     "recover", "oauth"];
+
+// P24: gyakran utánzott márkák
+const BRANDS = ["paypal", "ebay", "amazon", "apple", "icloud", "microsoft", "outlook", "office365", "google",
+                "facebook", "instagram", "netflix", "whatsapp", "dhl", "fedex", "ups", "usps", "chase",
+                "wellsfargo", "bankofamerica", "hsbc", "santander", "itau", "bradesco", "visa", "mastercard",
+                "steam", "dropbox", "linkedin", "yahoo", "adobe", "docusign"];
+
+// Kétrészes végződések: a bbc.co.uk neve "bbc", nem "co"
+const SECOND_LEVEL = ["co", "com", "net", "org", "gov", "ac", "edu"];
 
 let DICTIONARIES = {
     suspicious: [],
@@ -69,9 +83,22 @@ function isURL(data) {
     return urlPattern.test(data.trim());
 }
 
+// A mondat írásjelei nem a link részei: "(lásd http://a.com)." -> http://a.com
+// A záró zárójel marad, ha a linkben van nyitó párja: .../wiki/Mars_(planet)
+function trimLinkEnd(url) {
+    let end = url.length;
+    while (end > 0) {
+        const c = url[end - 1];
+        const unpaired = c === ')' && !url.slice(0, end).includes('(');
+        if (!unpaired && !".,;:!?'*]}".includes(c)) break;
+        end--;
+    }
+    return url.slice(0, end);
+}
+
 function extractURLs(text) {
-    const urlPattern = /(https?:\/\/[^\s]+)/gi;
-    return text.match(urlPattern) || [];
+    const urlPattern = /(https?:\/\/[^\s<>"]+)/gi;
+    return (text.match(urlPattern) || []).map(trimLinkEnd).filter(url => /^https?:\/\/\w/i.test(url));
 }
 
 function extractPhoneNumbers(text) {
@@ -171,6 +198,45 @@ function isKnownDomain(url) {
     return parts.some((_, i) => i < parts.length - 1 && KNOWN_DOMAINS.has(parts.slice(i).join('.')));
 }
 
+// A link részei: a domain neve és végződése, illetve a domain utáni útvonal és a ? utáni rész
+// https://my.paypal.co.uk/a/b?x=1 -> name: "paypal", tld: "uk", registered: "paypal.co.uk", path: "/a/b", query: "?x=1"
+function splitUrl(url) {
+    const host = extractHost(url);
+    const rest = url.toLowerCase().replace(/^https?:\/\//, '').replace(/^[^\/?#]*/, '');
+    const urlPath = rest.split(/[?#]/)[0];
+    const query = rest.slice(urlPath.length);
+    if (isIpAddress(host)) return { host, name: host, tld: '', registered: host, path: urlPath, query };
+
+    const parts = host.split('.');
+    const tld = parts[parts.length - 1];
+    const twoPart = parts.length > 2 && tld.length === 2 && SECOND_LEVEL.includes(parts[parts.length - 2]);
+    const start = Math.max(0, parts.length - (twoPart ? 3 : 2));
+    return { host, name: parts[start], tld, registered: parts.slice(start).join('.'), path: urlPath, query };
+}
+
+// A leghosszabb egybefüggő darab a domain után (a hosszú, véletlenszerű azonosítók miatt)
+function longestPiece({ path: urlPath, query }) {
+    return Math.max(...(urlPath + query).split(/[\/\-_.?=&#]/).map(piece => piece.length));
+}
+
+function countVowelRatio(name) {
+    const letters = (name.match(/[a-z]/g) || []).length;
+    return letters > 0 ? (name.match(/[aeiou]/g) || []).length / letters : 0;
+}
+
+// Shannon-entrópia: mennyire változatosak a betűk. aaaa -> 0, x7qk2 -> magas
+function countEntropy(name) {
+    const counts = {};
+    for (const c of name) counts[c] = (counts[c] || 0) + 1;
+    return Object.values(counts).reduce((sum, n) => sum - (n / name.length) * Math.log2(n / name.length), 0);
+}
+
+// Márkanév ott, ahol nem a márka saját domainje áll: paypal-login.com, csalo.ru/paypal/
+function hasMisplacedBrand(url, { name, registered }) {
+    const others = url.toLowerCase().replace(registered, ' ');
+    return BRANDS.some(brand => others.includes(brand) || (name.includes(brand) && name !== brand));
+}
+
 function countDigitRatio(text) {
     return text.length > 0 ? (text.match(/\d/g) || []).length / text.length : 0;
 }
@@ -204,9 +270,13 @@ function hasPhoneNumber(text) {
 const URL_FEATURE_NAMES = ['P1_url_hossz', 'P2_domain_hossz', 'P3_subdomainek', 'P4_kulcsszavak',
                            'P5_ip_cim', 'P6_spec_karakterek', 'P7_nincs_https',
                            'P8_linkrovidito', 'P9_gyanus_vegzodes', 'P10_szamjegy_arany', 'P11_utvonal_melyseg',
-                           'P12_ismert_oldal'];
+                           'P12_ismert_oldal', 'P13_utvonal_hossz', 'P14_utvonal_kotojelek',
+                           'P15_utvonal_alahuzasok', 'P16_leghosszabb_darab', 'P17_php_oldal', 'P18_nev_hossz',
+                           'P19_domain_szamjegyek', 'P20_nev_maganhangzok', 'P21_nev_entropia', 'P22_orszagkod',
+                           'P23_belepes_szavak', 'P24_marka_rossz_helyen'];
 
 function urlFeatureVector(url) {
+    const parts = splitUrl(url);
     const domain = extractDomain(url) || '';
     return [
         normalize(url.length, 20, 120),
@@ -220,7 +290,19 @@ function urlFeatureVector(url) {
         hasSuspiciousTld(url) ? 1 : 0,
         normalize(countDigitRatio(url), 0, 0.3),
         normalize(countPathDepth(url), 0, 6),
-        isKnownDomain(url) ? 1 : 0
+        isKnownDomain(url) ? 1 : 0,
+        normalize(parts.path.length, 0, 80),
+        normalize(parts.path.split('-').length - 1, 0, 6),
+        normalize(parts.path.split('_').length - 1, 0, 5),
+        normalize(longestPiece(parts), 0, 40),
+        /\.(php|asp|cgi)/.test(parts.path) ? 1 : 0,
+        normalize(parts.name.length, 0, 25),
+        normalize(countDigitRatio(parts.host), 0, 0.3),
+        countVowelRatio(parts.name),
+        normalize(countEntropy(parts.name), 0, 4),
+        /^[a-z]{2}$/.test(parts.tld) ? 1 : 0,
+        normalize(countKeywords(url, LOGIN_WORDS), 0, 2),
+        hasMisplacedBrand(url, parts) ? 1 : 0
     ];
 }
 

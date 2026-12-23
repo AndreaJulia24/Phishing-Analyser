@@ -10,12 +10,8 @@ FILES = {"url": "urls_features.csv", "email": "emails_features.csv", "sms": "sms
 NOT_FEATURES = ("rule_score", "label")
 
 
-def load_splits(cfg):
-    """Returns the feature names and three (X, y, rule_score) parts.
-
-    rule_score is not an input of the network. It is only kept so that the
-    rule-based score and the network can be compared on the same rows.
-    """
+def load_frames(cfg):
+    """Returns the train / validation / test rows as tables. The index is the row number in the CSV."""
     path = DATA_DIR / FILES[cfg.model_type]
     if not path.exists():
         raise FileNotFoundError(
@@ -31,8 +27,17 @@ def load_splits(cfg):
         df, test_size=cfg.test_split, stratify=df["label"], random_state=cfg.random_seed)
     train, val = train_test_split(
         rest, test_size=cfg.val_split, stratify=rest["label"], random_state=cfg.random_seed)
+    return train, val, test
 
-    feature_names = [c for c in df.columns if c not in NOT_FEATURES]
+
+def load_splits(cfg):
+    """Returns the feature names and three (X, y, rule_score) parts.
+
+    rule_score is not an input of the network. It is only kept so that the
+    rule-based score and the network can be compared on the same rows.
+    """
+    train, val, test = load_frames(cfg)
+    feature_names = [c for c in train.columns if c not in NOT_FEATURES]
 
     def to_part(part):
         X = torch.tensor(part[feature_names].to_numpy("float32"))

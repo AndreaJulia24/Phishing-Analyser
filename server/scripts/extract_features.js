@@ -6,7 +6,8 @@
 //   node server/scripts/extract_features.js sms
 //
 // Input:   machine_learning/data/raw/        (subfolders are searched too)
-// Output:  machine_learning/data/processed/  urls_features.csv, emails_features.csv, sms_features.csv
+// Output:  machine_learning/data/processed/  urls_features.csv, emails_features.csv, sms_features.csv,
+//                                            email_links.csv (the links found in the emails)
 
 const fs = require('fs');
 const path = require('path');
@@ -58,6 +59,9 @@ const CONFIG = {
     email: {
         ...TEXT,
         output: 'emails_features.csv',
+        // For the final network: URL features of every link in every email.
+        // email_row = row number in emails_features.csv, starting from 0.
+        linksOutput: 'email_links.csv',
         // Left out: phishing_email, Enron, Ling. They are all lowercase and their links are
         // broken apart, so T8 (capital letters) and T9 (has link) would always be 0.
         sources: [
@@ -123,6 +127,7 @@ async function main() {
     const cfg = CONFIG[type];
     const seen = new Set();
     const rows = [];
+    const linkRows = [];
     const summary = [];
 
     for (const src of cfg.sources) {
@@ -144,6 +149,11 @@ async function main() {
             if (seen.has(raw)) { s.duplicate++; continue; }
             seen.add(raw);
 
+            if (cfg.linksOutput) {
+                for (const link of new Set(F.extractURLs(raw))) {
+                    linkRows.push([rows.length, ...F.urlFeatureVector(link).map(v => v.toFixed(6))]);
+                }
+            }
             rows.push([...cfg.vector(raw).map(v => v.toFixed(6)), cfg.ruleScore(raw).toFixed(2), label]);
             if (label === 1) s.phishing++; else s.legit++;
         }
@@ -153,6 +163,12 @@ async function main() {
     fs.mkdirSync(OUT_DIR, { recursive: true });
     const outPath = path.join(OUT_DIR, cfg.output);
     fs.writeFileSync(outPath, stringify(rows, { header: true, columns: [...cfg.names, 'rule_score', 'label'] }));
+
+    if (cfg.linksOutput) {
+        const linksPath = path.join(OUT_DIR, cfg.linksOutput);
+        fs.writeFileSync(linksPath, stringify(linkRows, { header: true, columns: ['email_row', ...F.URL_FEATURE_NAMES] }));
+        console.log(`Saved: ${linksPath} (${linkRows.length} links)`);
+    }
 
     const phishing = summary.reduce((n, s) => n + s.phishing, 0);
     console.table(summary);

@@ -13,7 +13,7 @@ matplotlib.use("Agg")   # draw to a file, no window
 import matplotlib.pyplot as plt
 import torch
 
-from config import ACTIVATIONS, MODEL_TYPES, OPTIMIZERS, Config
+from config import ACTIVATIONS, MODEL_TYPES, NETWORK_SETTINGS, OPTIMIZERS, Config
 from train import train
 
 RESULTS_DIR = Path(__file__).parent / "results"
@@ -22,22 +22,21 @@ MODELS_DIR = Path(__file__).parent / "models"
 
 def parse_configs():
     """One Config per network to train."""
-    default = Config()
     p = argparse.ArgumentParser(description="Train the phishing networks")
     p.add_argument("--type", choices=MODEL_TYPES, help="leave it out to train all three")
-    p.add_argument("--hidden-layers", type=int, nargs="+", default=default.hidden_layers)
-    p.add_argument("--activation", choices=ACTIVATIONS, default=default.activation)
-    p.add_argument("--epochs", type=int, default=default.epochs)
-    p.add_argument("--batch-size", type=int, default=default.batch_size)
-    p.add_argument("--optimizer", choices=OPTIMIZERS, default=default.optimizer)
-    p.add_argument("--learning-rate", type=float, default=default.learning_rate)
-    p.add_argument("--max-rows", type=int, default=default.max_rows, help="0 = all rows")
+    p.add_argument("--hidden-layers", type=int, nargs="+")
+    p.add_argument("--activation", choices=ACTIVATIONS)
+    p.add_argument("--epochs", type=int)
+    p.add_argument("--batch-size", type=int)
+    p.add_argument("--optimizer", choices=OPTIMIZERS)
+    p.add_argument("--learning-rate", type=float)
+    p.add_argument("--max-rows", type=int, help="0 = all rows")
     a = p.parse_args()
+    typed = {name: value for name, value in vars(a).items() if name != "type" and value is not None}
     types = [a.type] if a.type else MODEL_TYPES
     try:
-        return [Config(model_type=t, hidden_layers=a.hidden_layers, activation=a.activation,
-                       epochs=a.epochs, batch_size=a.batch_size, optimizer=a.optimizer,
-                       learning_rate=a.learning_rate, max_rows=a.max_rows) for t in types]
+        # Later ones win: Config defaults < NETWORK_SETTINGS < what was typed in
+        return [Config(**{"model_type": t, **NETWORK_SETTINGS.get(t, {}), **typed}) for t in types]
     except ValueError as err:
         p.error(str(err))
 
