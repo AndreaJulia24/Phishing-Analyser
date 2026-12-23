@@ -30,12 +30,20 @@ const CONFIG = {
     url: {
         output: 'urls_features.csv',
         names: F.URL_FEATURE_NAMES,
-        prepare: withNeutralScheme,
+        prepare: withNeutralPrefix,
         vector: F.urlFeatureVector,
         ruleScore: url => evaluateUrlFeatures(url, t).score,
         sources: [
             // "defacement" and "malware" are not phishing, so they are skipped.
-            { file: 'malicious_phish', textColumns: ['url'], labelColumn: 'type', labels: { phishing: 1, benign: 0 } }
+            // From row 555186 on, the "phishing" and "benign" labels are swapped in the Kaggle file
+            // (paypal clones are "benign", usatoday.com is "phishing"), so we swap them back.
+            {
+                file: 'malicious_phish', textColumns: ['url'], labelColumn: 'type', labels: { phishing: 1, benign: 0 },
+                fixLabel: (label, rowIndex) => rowIndex >= 555186 ? 1 - label : label
+            },
+            // Well-known sites as legit links: in the Kaggle data most short, bare domains are phishing.
+            // Every 25th row = 40 000 sites, spread over the whole top 1 million list.
+            { file: 'top-1m', header: ['rank', 'domain'], textColumns: ['domain'], label: 0, every: 25 }
         ]
     },
     text: {
@@ -60,15 +68,17 @@ const CONFIG = {
 // HELPERS
 // ==========================================
 
-// Most links in the dataset have no http(s)://, and the share differs between the two
-// classes. The network would learn how the data was collected, not what phishing is.
-// So every link gets http:// or https:// with a 50/50 split, regardless of its label
-// (based on the hash of the link, so every run gives the same result).
-function withNeutralScheme(url) {
-    const bare = url.replace(/^https?:\/\//i, '');
-    if (!bare) return '';
-    const even = crypto.createHash('md5').update(bare).digest()[0] % 2 === 0;
-    return (even ? 'https://' : 'http://') + bare;
+// Most links in the dataset have no http(s):// and no www., and the share differs between
+// the two classes. The network would learn how the data was collected, not what phishing is.
+// So every link gets http:// or https://, and www. or nothing, with a 50/50 split, regardless
+// of its label (based on the hash of the link, so every run gives the same result).
+// Rows that are not links (binary garbage in the Kaggle file) become empty and are skipped.
+function withNeutralPrefix(url) {
+    const bare = url.replace(/^https?:\/\//i, '').replace(/^www\./i, '');
+    if (!/^[\w-]+(\.[\w-]+)+(:\d+)?([/?#]|$)/.test(bare)) return '';
+    const hash = crypto.createHash('md5').update(bare).digest();
+    const isIp = /^[\d.]+([:/?#]|$)/.test(bare);
+    return (hash[0] % 2 ? 'http://' : 'https://') + (hash[1] % 2 && !isIp ? 'www.' : '') + bare;
 }
 
 function findRawFile(prefix) {
@@ -101,11 +111,16 @@ async function main() {
     for (const src of cfg.sources) {
         const s = { file: src.file, phishing: 0, legit: 0, empty: 0, duplicate: 0, other_label: 0 };
         const records = fs.createReadStream(findRawFile(src.file))
-            .pipe(parse({ columns: true, bom: true, relax_quotes: true, relax_column_count: true }));
+            .pipe(parse({ columns: src.header || true, bom: true, relax_quotes: true, relax_column_count: true }));
 
+        let rowIndex = -1;
         for await (const row of records) {
-            const label = toLabel(row[src.labelColumn], src.labels);
+            rowIndex++;
+            if (src.every && rowIndex % src.every !== 0) continue;
+
+            let label = src.label ?? toLabel(row[src.labelColumn], src.labels);
             if (label === null) { s.other_label++; continue; }
+            if (src.fixLabel) label = src.fixLabel(label, rowIndex);
 
             const raw = cfg.prepare(src.textColumns.map(c => row[c] || '').join('\n').trim());
             if (!raw) { s.empty++; continue; }

@@ -3,7 +3,7 @@ const path = require('path');
 const fs = require('fs');
 
 // Növelni kell, ha bármelyik feature vagy szótár változik, és utána újra kell tanítani a hálót.
-const FEATURE_VERSION = 2;
+const FEATURE_VERSION = 3;
 
 // ==========================================
 // KÜLSŐ JSON ADATOK BETÖLTÉSE
@@ -43,6 +43,15 @@ try {
     DICTIONARIES = JSON.parse(fs.readFileSync(dictPath, 'utf-8'));
 } catch (err) {
     console.error('[Adatbázis] Hiba a suspicious_keywords.json betöltésekor:', err.message);
+}
+
+// P12: a 100 000 leglátogatottabb weboldal (Tranco lista, scripts/build_known_domains.js készíti)
+let KNOWN_DOMAINS = new Set();
+try {
+    KNOWN_DOMAINS = new Set(fs.readFileSync(path.join(__dirname, 'data', 'known_domains.txt'), 'utf-8')
+        .split(/\r?\n/).filter(Boolean));
+} catch (err) {
+    console.error('[Adatbázis] Hiba a known_domains.txt betöltésekor:', err.message);
 }
 
 // ==========================================
@@ -155,6 +164,13 @@ function hasSuspiciousTld(url) {
     return SUSPICIOUS_TLDS.includes(extractHost(url).split('.').pop());
 }
 
+// Az aldomaineket is elfogadja: mail.google.com -> google.com
+// Az elejét nézni hiba lenne: a google.com.csalo.ru NEM ismert oldal
+function isKnownDomain(url) {
+    const parts = extractHost(url).split('.');
+    return parts.some((_, i) => i < parts.length - 1 && KNOWN_DOMAINS.has(parts.slice(i).join('.')));
+}
+
 function countDigitRatio(text) {
     return text.length > 0 ? (text.match(/\d/g) || []).length / text.length : 0;
 }
@@ -187,7 +203,8 @@ function hasPhoneNumber(text) {
 
 const URL_FEATURE_NAMES = ['P1_url_hossz', 'P2_domain_hossz', 'P3_subdomainek', 'P4_kulcsszavak',
                            'P5_ip_cim', 'P6_spec_karakterek', 'P7_nincs_https',
-                           'P8_linkrovidito', 'P9_gyanus_vegzodes', 'P10_szamjegy_arany', 'P11_utvonal_melyseg'];
+                           'P8_linkrovidito', 'P9_gyanus_vegzodes', 'P10_szamjegy_arany', 'P11_utvonal_melyseg',
+                           'P12_ismert_oldal'];
 
 function urlFeatureVector(url) {
     const domain = extractDomain(url) || '';
@@ -202,7 +219,8 @@ function urlFeatureVector(url) {
         isShortenedUrl(url) ? 1 : 0,
         hasSuspiciousTld(url) ? 1 : 0,
         normalize(countDigitRatio(url), 0, 0.3),
-        normalize(countPathDepth(url), 0, 6)
+        normalize(countPathDepth(url), 0, 6),
+        isKnownDomain(url) ? 1 : 0
     ];
 }
 
@@ -233,7 +251,7 @@ module.exports = {
     normalize, isURL, extractURLs, extractPhoneNumbers, extractDomain, countSubdomains,
     isIpAddress, hasHttps, countSpecialCharacters, countUppercaseRatio, countKeywords,
     isPhoneNumber, isEmailFormat, countRepeatedPatterns,
-    isShortenedUrl, hasSuspiciousTld, countDigitRatio, countPathDepth,
+    isShortenedUrl, hasSuspiciousTld, isKnownDomain, countDigitRatio, countPathDepth,
     countExclamations, hasMoneyAmount, hasPhoneNumber,
     urlFeatureVector, textFeatureVector
 };
