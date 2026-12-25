@@ -3,7 +3,7 @@ const path = require('path');
 const fs = require('fs');
 
 // Növelni kell, ha bármelyik feature vagy szótár változik, és utána újra kell tanítani a hálót.
-const FEATURE_VERSION = 5;
+const FEATURE_VERSION = 6;
 
 // ==========================================
 // KÜLSŐ JSON ADATOK BETÖLTÉSE
@@ -20,7 +20,9 @@ try {
 const PREMIUM_RATE_PREFIXES = ["0900", "0903", "089", "+40900", "+3690"];
 
 // A T6 (cselekvésre felszólítás) kifejezései
-const CTA_PHRASES = ["click the link", "click here", "verify your account", "restore access"];
+const CTA_PHRASES = ["click the link", "click here", "verify your account", "restore access",
+                     "kattintson ide", "kattintson a linkre", "kattints ide", "kattints a linkre", "erositse meg",
+                     "click aici", "faceti clic", "accesati linkul", "confirmati"];
 
 // P8: ismert linkrövidítők
 const URL_SHORTENERS = ["bit.ly", "tinyurl.com", "t.co", "goo.gl", "ow.ly", "is.gd", "buff.ly",
@@ -156,16 +158,22 @@ function countUppercaseRatio(text) {
     return letters > 0 ? uppercaseCount / letters : 0;
 }
 
+// A szótárak ékezet nélküliek, ezért a szövegről is levesszük az ékezeteket (számla -> szamla).
+// A hosszú kulcsszavak a szavak belsejében is számítanak: bankszámláját, jelszavát.
+// A rövidek (legfeljebb 4 betű) csak a szó elején: a "risk" nincs benne az "asterisk"-ben.
+// A WHOLE_WORDS szavai csak önállóan: a "pin" nincs benne a "shopping"-ban, a "cont" a "contact"-ban.
+const WHOLE_WORDS = ["pin", "irs", "cont", "post", "card", "compromis"];
+
+function hasKeyword(cleanText, keyword) {
+    if (keyword.length > 4 && !WHOLE_WORDS.includes(keyword)) return cleanText.includes(keyword);
+    const end = WHOLE_WORDS.includes(keyword) ? '(?![a-z0-9])' : '';
+    return new RegExp('(?<![a-z0-9])' + keyword + end).test(cleanText);
+}
+
 function countKeywords(text, keywords = []) {
     if (!text || !keywords.length) return 0;
-    const lowerText = text.toLowerCase();
-    let count = 0;
-    for (const kw of keywords) {
-        if (lowerText.includes(kw.toLowerCase())) {
-            count++;
-        }
-    }
-    return count;
+    const cleanText = removeAccents(text);
+    return keywords.filter(keyword => hasKeyword(cleanText, keyword)).length;
 }
 
 // Csak egész szavakat számol: a "won" nincs benne a "wonderful"-ban
