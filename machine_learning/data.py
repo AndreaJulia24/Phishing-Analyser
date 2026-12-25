@@ -10,9 +10,9 @@ FILES = {"url": "urls_features.csv", "email": "emails_features.csv", "sms": "sms
 NOT_FEATURES = ("rule_score", "label")
 # The SMS network must not see whether there is a link: in the SMS data all 19 messages with
 # a link are spam, so it called even a harmless message with a good link 100% phishing.
-# There the link is judged by the URL network and the final network. (The emails have
+# (T14 also shows whether there is a link.) There the link is judged by the URL network and the final network. (The emails have
 # plenty of links in both classes, so the email network can use it.)
-LEFT_OUT = {"sms": ("T9_van_link",)}
+LEFT_OUT = {"sms": ("T9_van_link", "T14_ismeretlen_link")}
 
 
 def load_frames(cfg):

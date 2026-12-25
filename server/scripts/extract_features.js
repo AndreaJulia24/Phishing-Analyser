@@ -28,7 +28,7 @@ const OUT_DIR = path.join(ML_DATA, 'processed');
 // ==========================================
 const EMAIL = { textColumns: ['subject', 'body'], labelColumn: 'label', labels: { '1': 1, '0': 0 } };
 
-// Emails and SMS use the same 12 text features, but each gets its own CSV and its own network.
+// Emails and SMS use the same 22 text features, but each gets its own CSV and its own network.
 const TEXT = {
     names: F.TEXT_FEATURE_NAMES,
     prepare: text => text,

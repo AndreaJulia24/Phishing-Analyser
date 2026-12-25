@@ -98,6 +98,7 @@ def train_and_save_final():
     best = min(history, key=lambda r: r.val_loss)
     RESULTS_DIR.mkdir(exist_ok=True)
     plot_path = RESULTS_DIR / "final_loss.png"
+    
     model_path = MODELS_DIR / "final.pt"
     plot_loss(history, best, plot_path, "Loss per epoch: final network")
     torch.save({"config": cfg.to_dict(), "state": model.state_dict()}, model_path)

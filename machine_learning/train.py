@@ -2,6 +2,7 @@
 import math
 from dataclasses import dataclass
 
+import numpy as np
 import torch
 from sklearn.metrics import roc_auc_score
 from torch import nn
@@ -45,13 +46,42 @@ def _lr_at(epoch, cfg):
     return end + (start - end) * 0.5 * (1 + math.cos(math.pi * progress))   # cosine
 
 
-def _train_one_epoch(model, optimizer, loss_fn, X, y, batch_size):
+# Limits between the length groups: 150, 300, 600 and 1200 characters.
+# T1 grows from 0 to 1 until 300 characters, then T13 grows from 0 to 1 until 3000.
+LENGTH_LIMITS = (0.4, 1.0, 300 / 2700, 900 / 2700)
+MAX_WEIGHT = 8.0
+
+
+def _length_weights(X, y, feature_names):
+    """One weight per email, so that phishing and legit count the same in every length group.
+
+    In the data 9 out of 10 short emails are phishing. Without the weights the network
+    learned "short = phishing" and marked even a harmless "Lunch tomorrow?" as phishing.
+    The groups are also split by whether there is a link.
+    """
+    X, y = X.numpy(), y.numpy()
+    t1, t9, t13 = (X[:, feature_names.index(n)] for n in ("T1_hossz", "T9_van_link", "T13_hosszu_szoveg"))
+    a, b, c, d = LENGTH_LIMITS
+    group = ((t1 > a).astype(int) + (t1 >= b) + (t13 > c) + (t13 > d)) * 2 + (t9 > 0.5)
+    weights = np.ones(len(y), dtype="float32")
+    for g in np.unique(group):
+        for label in (0, 1):
+            rows = (group == g) & (y == label)
+            # Limited, so that a few rare emails cannot decide everything
+            weights[rows] = min((group == g).sum() / 2 / max(rows.sum(), 1), MAX_WEIGHT)
+    return torch.tensor(weights / weights.mean())
+
+
+def _train_one_epoch(model, optimizer, loss_fn, X, y, batch_size, weights=None):
     model.train()
     order = torch.randperm(len(X))              # new random order in every epoch
     total = 0.0
     for batch in order.split(batch_size):
         optimizer.zero_grad()
-        loss = loss_fn(model(X[batch]), y[batch])   # 1) guess  2) how wrong was it?
+        if weights is None:
+            loss = loss_fn(model(X[batch]), y[batch])   # 1) guess  2) how wrong was it?
+        else:
+            loss = nn.functional.binary_cross_entropy_with_logits(model(X[batch]), y[batch], weights[batch])
         loss.backward()                             # 3) backpropagation
         optimizer.step()                            # 4) adjust the weights a little
         total += loss.item() * len(batch)
@@ -85,6 +115,12 @@ def train(cfg: Config, on_epoch=None, should_stop=None):
     pos_weight = torch.tensor(n_legit / n_phishing) if cfg.balance_classes else None
     loss_fn = nn.BCEWithLogitsLoss(pos_weight=pos_weight)
 
+    # The length weights already make the two classes equal, so pos_weight is not needed next to them
+    weights = None
+    if cfg.balance_lengths:
+        weights = _length_weights(X_train, y_train, splits["feature_names"])
+        loss_fn = nn.BCEWithLogitsLoss()
+
     history = []
     best_loss, best_state, epochs_without_progress = float("inf"), None, 0
 
@@ -95,7 +131,7 @@ def train(cfg: Config, on_epoch=None, should_stop=None):
         for group in optimizer.param_groups:
             group["lr"] = lr
 
-        train_loss = _train_one_epoch(model, optimizer, loss_fn, X_train, y_train, cfg.batch_size)
+        train_loss = _train_one_epoch(model, optimizer, loss_fn, X_train, y_train, cfg.batch_size, weights)
         result = EpochResult(epoch, lr, train_loss, *_validate(model, loss_fn, X_val, y_val))
         history.append(result)
         if on_epoch:

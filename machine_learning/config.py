@@ -11,6 +11,7 @@ MODEL_TYPES = ("url", "email", "sms")
 # The URL data is 10 times larger, so it can fill a larger network and use larger batches.
 NETWORK_SETTINGS = {
     "url": dict(hidden_layers=[64, 32], batch_size=512, learning_rate=0.002),
+    "email": dict(batch_size=256, learning_rate=0.002, balance_lengths=True),
 }
 
 # Upper limits: the admin panel will set these values from the web later
@@ -27,6 +28,8 @@ class Config:
     test_split: float = 0.2            # test share, never used for training
     max_rows: int = 0                  # 0 = all rows; smaller value = faster trial run
     balance_classes: bool = True       # give the rarer class a larger weight
+
+    balance_lengths: bool = False      # texts only: phishing and legit weigh the same among short texts too
 
     # --- Network ---
     hidden_layers: List[int] = field(default_factory=lambda: [32, 16])
@@ -49,6 +52,8 @@ class Config:
             raise ValueError(f"model_type must be one of {MODEL_TYPES}")
         if not (0 < self.val_split < 0.5 and 0 < self.test_split < 0.5):
             raise ValueError("val_split and test_split must be between 0 and 0.5")
+        if self.balance_lengths and self.model_type == "url":
+            raise ValueError("balance_lengths works only for texts")
         if self.max_rows < 0:
             raise ValueError("max_rows must be 0 (all rows) or positive")
 

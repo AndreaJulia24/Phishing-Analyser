@@ -3,7 +3,7 @@ const path = require('path');
 const fs = require('fs');
 
 // Növelni kell, ha bármelyik feature vagy szótár változik, és utána újra kell tanítani a hálót.
-const FEATURE_VERSION = 4;
+const FEATURE_VERSION = 5;
 
 // ==========================================
 // KÜLSŐ JSON ADATOK BETÖLTÉSE
@@ -40,6 +40,19 @@ const BRANDS = ["paypal", "ebay", "amazon", "apple", "icloud", "microsoft", "out
                 "facebook", "instagram", "netflix", "whatsapp", "dhl", "fedex", "ups", "usps", "chase",
                 "wellsfargo", "bankofamerica", "hsbc", "santander", "itau", "bradesco", "visa", "mastercard",
                 "steam", "dropbox", "linkedin", "yahoo", "adobe", "docusign"];
+
+// T15: személytelen megszólítás (a csaló nem tudja a címzett nevét), ékezetek nélkül
+const GENERIC_GREETING = new RegExp(
+    '\\bdear\\s+(\\S+\\s+)?(customer|client|user|member|friend|sir|madam|account|beneficiary|winner)\\b'
+    + '|\\b(kedves|tisztelt)\\s+(ugyfel|felhasznalo)|\\bstimate\\s+(client|utilizator)');
+
+// T16: reklámok, nyeremények és ajánlatok szavai, ékezetek nélkül
+const SALES_WORDS = ["free", "offer", "offers", "discount", "cheap", "price", "prices", "save", "sale", "deal", "buy",
+                     "shop", "guaranteed", "bonus", "winner", "won", "win", "prize", "lottery", "congratulations",
+                     "claim", "replica", "watches", "pills", "pharmacy", "medication", "viagra", "casino", "million",
+                     "dollars", "investment", "earn", "income", "reward", "gift", "cash",
+                     "ingyen", "ingyenes", "akcio", "kedvezmeny", "nyeremeny", "nyert", "ajandek",
+                     "gratuit", "reducere", "premiu", "castigat", "cadou"];
 
 // Kétrészes végződések: a bbc.co.uk neve "bbc", nem "co"
 const SECOND_LEVEL = ["co", "com", "net", "org", "gov", "ac", "edu"];
@@ -155,6 +168,16 @@ function countKeywords(text, keywords = []) {
     return count;
 }
 
+// Csak egész szavakat számol: a "won" nincs benne a "wonderful"-ban
+function countWholeWords(text, words) {
+    const found = new Set(removeAccents(text).split(/[^a-z]+/));
+    return words.filter(word => found.has(word)).length;
+}
+
+function removeAccents(text) {
+    return text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+}
+
 function isPhoneNumber(data) {
     const cleaned = data.trim().replace(/[\s\-\(\)\.]/g, '');
     const phonePattern = /^(\+?[0-9]{7,15})$/;
@@ -258,9 +281,19 @@ function hasMoneyAmount(text) {
         || /\d\s?Ft(?![a-z])/.test(text);
 }
 
+function removeLinks(text) {
+    return text.replace(/https?:\/\/[^\s]+/gi, ' ');
+}
+
+// A minta találatai a szavak számához képest
+function countPerWord(text, pattern) {
+    const words = text.split(/\s+/).filter(Boolean).length;
+    return words > 0 ? (text.match(pattern) || []).length / words : 0;
+}
+
 // A linkekben lévő számsorok nem telefonszámok, ezért a linkeket előbb kivesszük
 function hasPhoneNumber(text) {
-    return extractPhoneNumbers(text.replace(/https?:\/\/[^\s]+/gi, ' ')).length > 0;
+    return extractPhoneNumbers(removeLinks(text)).length > 0;
 }
 
 // ==========================================
@@ -308,9 +341,14 @@ function urlFeatureVector(url) {
 
 const TEXT_FEATURE_NAMES = ['T1_hossz', 'T2_surgetes', 'T3_felelemkeltes', 'T4_tekintely',
                             'T5_penzugyi', 'T6_cta', 'T7_szemelyes_adat', 'T8_nagybetuk', 'T9_van_link',
-                            'T10_felkialtojelek', 'T11_penzosszeg', 'T12_telefonszam'];
+                            'T10_felkialtojelek', 'T11_penzosszeg', 'T12_telefonszam',
+                            'T13_hosszu_szoveg', 'T14_ismeretlen_link', 'T15_szemelytelen_megszolitas',
+                            'T16_reklam_szavak', 'T17_your_our', 'T18_you_we', 'T19_szamjegy_arany',
+                            'T20_kerdojelek', 'T21_csupa_nagybetus_szavak', 'T22_en_szavak'];
 
 function textFeatureVector(text) {
+    const links = extractURLs(text);
+    const plain = removeLinks(text);
     return [
         normalize(text.length, 50, 300),
         normalize(countKeywords(text, DICTIONARIES.suspicious), 0, 3),
@@ -320,10 +358,20 @@ function textFeatureVector(text) {
         normalize(countKeywords(text, CTA_PHRASES), 0, 2),
         normalize(countKeywords(text, DICTIONARIES.personal_info), 0, 3),
         normalize(countUppercaseRatio(text), 0, 0.4),
-        extractURLs(text).length > 0 ? 1 : 0,
+        links.length > 0 ? 1 : 0,
         normalize(countExclamations(text), 0, 5),
         hasMoneyAmount(text) ? 1 : 0,
-        hasPhoneNumber(text) ? 1 : 0
+        hasPhoneNumber(text) ? 1 : 0,
+        normalize(text.length, 300, 3000),
+        links.some(link => !isKnownDomain(link)) ? 1 : 0,
+        GENERIC_GREETING.test(removeAccents(plain)) ? 1 : 0,
+        normalize(countWholeWords(plain, SALES_WORDS), 0, 3),
+        normalize(countPerWord(plain, /\b(your|our)\b/gi), 0, 0.08),
+        normalize(countPerWord(plain, /\b(you|we|us)\b/gi), 0, 0.08),
+        normalize(countDigitRatio(plain), 0, 0.15),
+        normalize((plain.match(/\?/g) || []).length, 0, 3),
+        normalize(countPerWord(plain, /\b[A-Z]{3,}\b/g), 0, 0.2),
+        normalize(countPerWord(plain, /\bi\b/gi), 0, 0.06)
     ];
 }
 
