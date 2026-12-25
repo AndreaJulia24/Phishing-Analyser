@@ -112,7 +112,7 @@ def train(cfg: Config, on_epoch=None, should_stop=None):
     # With fewer phishing rows, missing one of them costs more
     n_phishing = float(y_train.sum())
     n_legit = len(y_train) - n_phishing
-    pos_weight = torch.tensor(n_legit / n_phishing) if cfg.balance_classes else None
+    pos_weight = torch.tensor((n_legit / n_phishing) ** cfg.class_weight_power) if cfg.balance_classes else None
     loss_fn = nn.BCEWithLogitsLoss(pos_weight=pos_weight)
 
     # The length weights already make the two classes equal, so pos_weight is not needed next to them

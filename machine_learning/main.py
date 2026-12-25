@@ -101,7 +101,8 @@ def train_and_save_final():
     
     model_path = MODELS_DIR / "final.pt"
     plot_loss(history, best, plot_path, "Loss per epoch: final network")
-    torch.save({"config": cfg.to_dict(), "state": model.state_dict()}, model_path)
+    torch.save({"config": cfg.to_dict(), "link_features": examples["link_features"],
+                "state": model.state_dict()}, model_path)
 
     X, y = examples["val_real"]
     accuracy = ((model.predict_proba(X) > 0.5) == (y > 0.5)).float().mean().item()

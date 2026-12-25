@@ -44,23 +44,25 @@ class PhishingNet(nn.Module):
 
 
 class FinalNet(nn.Module):
-    """(text score, link score) -> 1 output (phishing logit).
+    """(text score, link score, link features) -> 1 output (phishing logit).
 
-    softplus keeps every weight positive. So a more dangerous text or link can only raise
-    the result: a dangerous link never makes a message look safer.
+    softplus keeps the weights of the two scores positive. So with the same link features, a higher
+    text or link score can only raise the result. The weights of the features may have any sign.
     """
 
     SCALE = 4.0   # the incoming logits are roughly between -8 and 8
 
-    def __init__(self, hidden_size: int):
+    def __init__(self, n_features: int, hidden_size: int):
         super().__init__()
         self.w1 = nn.Parameter(torch.randn(2, hidden_size) * 0.3 - 1)
+        self.features = nn.Parameter(torch.randn(n_features, hidden_size) * 0.05)
         self.b1 = nn.Parameter(torch.randn(hidden_size))
         self.w2 = nn.Parameter(torch.randn(hidden_size) * 0.3 - 1)
         self.b2 = nn.Parameter(torch.zeros(1))
 
     def forward(self, x):
-        hidden = torch.tanh((x / self.SCALE) @ nn.functional.softplus(self.w1) + self.b1)
+        scores, features = x[:, :2] / self.SCALE, x[:, 2:]
+        hidden = torch.tanh(scores @ nn.functional.softplus(self.w1) + features @ self.features + self.b1)
         return hidden @ nn.functional.softplus(self.w2) + self.b2
 
     @torch.no_grad()
