@@ -3,7 +3,7 @@ const path = require('path');
 const fs = require('fs');
 
 // Növelni kell, ha bármelyik feature vagy szótár változik, és utána újra kell tanítani a hálót.
-const FEATURE_VERSION = 6;
+const FEATURE_VERSION = 7;
 
 // ==========================================
 // KÜLSŐ JSON ADATOK BETÖLTÉSE
@@ -75,12 +75,22 @@ try {
 }
 
 // P12: a 100 000 leglátogatottabb weboldal (Tranco lista, scripts/build_known_domains.js készíti)
-let KNOWN_DOMAINS = new Set();
+// A lista népszerűség szerint rendezett, ezért a helyezést is eltároljuk (P27): google.com -> 1
+let KNOWN_DOMAINS = new Map();
 try {
-    KNOWN_DOMAINS = new Set(fs.readFileSync(path.join(__dirname, 'data', 'known_domains.txt'), 'utf-8')
-        .split(/\r?\n/).filter(Boolean));
+    KNOWN_DOMAINS = new Map(fs.readFileSync(path.join(__dirname, 'data', 'known_domains.txt'), 'utf-8')
+        .split(/\r?\n/).filter(Boolean).map((domain, i) => [domain, i + 1]));
 } catch (err) {
     console.error('[Adatbázis] Hiba a known_domains.txt betöltésekor:', err.message);
+}
+
+// P25: oldalak, ahová bárki ingyen feltölthet tartalmat. "subdomains": csak az aldomainjeik
+// (valaki.weebly.com), a "hosts" címei önmagukban is (docs.google.com).
+let FREE_HOSTING = { subdomains: [], hosts: [] };
+try {
+    FREE_HOSTING = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'free_hosting.json'), 'utf-8'));
+} catch (err) {
+    console.error('[Adatbázis] Hiba a free_hosting.json betöltésekor:', err.message);
 }
 
 // ==========================================
@@ -229,6 +239,26 @@ function isKnownDomain(url) {
     return parts.some((_, i) => i < parts.length - 1 && KNOWN_DOMAINS.has(parts.slice(i).join('.')));
 }
 
+// 1 = a leglátogatottabb oldal, 0.2 = a lista vége (100 000.), 0 = nincs a listán. Logaritmikus,
+// mert az 1. és a 100. hely között nagyobb a különbség, mint a 90 000. és a 90 100. között.
+function popularity(url) {
+    const parts = extractHost(url).split('.');
+    const ranks = parts.slice(0, -1).map((_, i) => KNOWN_DOMAINS.get(parts.slice(i).join('.'))).filter(Boolean);
+    return ranks.length > 0 ? 1 - 0.8 * Math.log10(Math.min(...ranks)) / 5 : 0;
+}
+
+// Az oldal tartalmát nem a domain tulajdonosa írja, ezért az ismert domain itt nem jelent biztonságot
+function isFreeHosting(url) {
+    const host = extractHost(url);
+    return FREE_HOSTING.hosts.includes(host) || /\.blogspot\./.test(host)
+        || FREE_HOSTING.subdomains.some(domain => host.endsWith('.' + domain));
+}
+
+// Ismert oldal, és a tartalma is a sajátja: paypal.com igen, valaki.weebly.com vagy bit.ly nem
+function isTrustedSite(url) {
+    return isKnownDomain(url) && !isFreeHosting(url) && !isShortenedUrl(url);
+}
+
 // A link részei: a domain neve és végződése, illetve a domain utáni útvonal és a ? utáni rész
 // https://my.paypal.co.uk/a/b?x=1 -> name: "paypal", tld: "uk", registered: "paypal.co.uk", path: "/a/b", query: "?x=1"
 function splitUrl(url) {
@@ -314,16 +344,19 @@ const URL_FEATURE_NAMES = ['P1_url_hossz', 'P2_domain_hossz', 'P3_subdomainek', 
                            'P12_ismert_oldal', 'P13_utvonal_hossz', 'P14_utvonal_kotojelek',
                            'P15_utvonal_alahuzasok', 'P16_leghosszabb_darab', 'P17_php_oldal', 'P18_nev_hossz',
                            'P19_domain_szamjegyek', 'P20_nev_maganhangzok', 'P21_nev_entropia', 'P22_orszagkod',
-                           'P23_belepes_szavak', 'P24_marka_rossz_helyen'];
+                           'P23_belepes_szavak', 'P24_marka_rossz_helyen', 'P25_ingyenes_tarhely',
+                           'P26_domain_kotojelek', 'P27_nepszeruseg'];
 
 function urlFeatureVector(url) {
     const parts = splitUrl(url);
     const domain = extractDomain(url) || '';
+    // P4, P23: a megbízható oldalak saját belépő oldala nem gyanús (paypal.com/signin)
+    const trusted = isTrustedSite(url);
     return [
         normalize(url.length, 20, 120),
         normalize(domain.length, 5, 40),
         normalize(countSubdomains(url), 0, 4),
-        normalize(countKeywords(url, DICTIONARIES.suspicious), 0, 3),
+        trusted ? 0 : normalize(countKeywords(url, DICTIONARIES.suspicious), 0, 3),
         isIpAddress(domain) ? 1 : 0,
         normalize(countSpecialCharacters(url), 0, 5),
         hasHttps(url) ? 0 : 1,
@@ -342,8 +375,11 @@ function urlFeatureVector(url) {
         countVowelRatio(parts.name),
         normalize(countEntropy(parts.name), 0, 4),
         /^[a-z]{2}$/.test(parts.tld) ? 1 : 0,
-        normalize(countKeywords(url, LOGIN_WORDS), 0, 2),
-        hasMisplacedBrand(url, parts) ? 1 : 0
+        trusted ? 0 : normalize(countKeywords(url, LOGIN_WORDS), 0, 2),
+        hasMisplacedBrand(url, parts) ? 1 : 0,
+        isFreeHosting(url) ? 1 : 0,
+        normalize(parts.host.split('-').length - 1, 0, 3),
+        popularity(url)
     ];
 }
 

@@ -1,0 +1,22 @@
+{
+  "subdomains": [
+    "000webhostapp.com", "yolasite.com", "weebly.com", "wixsite.com", "wordpress.com", "webnode.com", "webs.com",
+    "jimdo.com", "jimdofree.com", "strikingly.com", "moonfruit.com", "square.site", "godaddysites.com",
+    "tumblr.com", "tripod.com", "angelfire.com", "galeon.com", "altervista.org", "webcindario.com",
+    "ucoz.com", "ucoz.ru", "ucoz.net", "at.ua", "esy.es", "hol.es", "16mb.com", "x10.mx", "rf.gd", "epizy.com",
+    "atwebpages.com", "byethost.com", "infinityfreeapp.com", "myjino.ru", "beget.tech", "xsph.ru", "swtest.ru",
+    "addr.com", "netsolhost.com", "myftpupload.com", "free.fr", "libero.it", "interia.pl", "comcast.net",
+    "github.io", "gitlab.io", "netlify.app", "vercel.app", "pages.dev", "workers.dev", "herokuapp.com",
+    "glitch.me", "repl.co", "ngrok.io", "ngrok-free.app", "trycloudflare.com", "surge.sh", "codesandbox.io",
+    "appspot.com", "web.app", "firebaseapp.com", "azurewebsites.net", "windows.net", "cloudfront.net",
+    "amazonaws.com", "googleapis.com", "googlegroups.com", "sharepoint.com", "myshopify.com",
+    "my-free.website", "creatorlink.net", "pythonanywhere.com", "tmweb.ru", "bget.ru", "regruhosting.ru", "nm.ru",
+    "ferozo.com", "square7.ch", "6te.net", "somee.com", "orgfree.com", "in.net", "za.net", "cz.cc", "pp.ua",
+    "duckdns.org", "ddns.net", "sytes.net", "zyns.com", "gotdns.ch",
+    "typeform.com", "notion.site", "canva.site", "framer.app", "app.link"
+  ],
+  "hosts": [
+    "docs.google.com", "sites.google.com", "drive.google.com", "forms.gle",
+    "1drv.ms", "onedrive.live.com", "forms.office.com"
+  ]
+}
