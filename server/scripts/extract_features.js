@@ -60,7 +60,7 @@ const CONFIG = {
         ...TEXT,
         output: 'emails_features.csv',
         // For the final network: URL features of every link in every email.
-        // email_row = row number in emails_features.csv, starting from 0.
+        // email_row = row number in emails_features.csv, starting from 0. The last column is the link itself.
         linksOutput: 'email_links.csv',
         // Left out: phishing_email, Enron, Ling. They are all lowercase and their links are
         // broken apart, so T8 (capital letters) and T9 (has link) would always be 0.
@@ -151,7 +151,7 @@ async function main() {
 
             if (cfg.linksOutput) {
                 for (const link of new Set(F.extractURLs(raw))) {
-                    linkRows.push([rows.length, ...F.urlFeatureVector(link).map(v => v.toFixed(6))]);
+                    linkRows.push([rows.length, ...F.urlFeatureVector(link).map(v => v.toFixed(6)), link]);
                 }
             }
             rows.push([...cfg.vector(raw).map(v => v.toFixed(6)), cfg.ruleScore(raw).toFixed(2), label]);
@@ -166,7 +166,7 @@ async function main() {
 
     if (cfg.linksOutput) {
         const linksPath = path.join(OUT_DIR, cfg.linksOutput);
-        fs.writeFileSync(linksPath, stringify(linkRows, { header: true, columns: ['email_row', ...F.URL_FEATURE_NAMES] }));
+        fs.writeFileSync(linksPath, stringify(linkRows, { header: true, columns: ['email_row', ...F.URL_FEATURE_NAMES, 'link'] }));
         console.log(`Saved: ${linksPath} (${linkRows.length} links)`);
     }
 
