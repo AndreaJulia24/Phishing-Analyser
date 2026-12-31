@@ -1,5 +1,5 @@
 // Does the server say the same as Python? Run: node server/tests/test_models.js
-const models = require('../ml/models');
+const models = { ...require('../ml/models'), scoreLink: require('../ml/link_score').scoreLink };
 const examples = require('./model_examples.json');      // real rows with the answers calculated in Python
 
 const TITLES = {
@@ -7,6 +7,7 @@ const TITLES = {
     smsModel: 'SMS XGBoost: mennyire csalás? (0 = rendes, 1 = csalás)',
     linkModel: 'LINK XGBoost: mennyire csalás? (0 = rendes, 1 = csalás)',
     finalNet: 'VÉGSŐ HÁLÓ: risk_score (0 = biztonságos, 100 = csalás)',
+    scoreLink: 'BEÍRT LINK → PONT: a szerver mindent maga számol ki a linkből (0 = rendes, 1 = csalás)',
 };
 const ALLOWED = 0.001;      // a smaller difference is only rounding
 let wrong = 0;
@@ -16,11 +17,11 @@ for (const [name, rows] of Object.entries(examples)) {
     console.log('  példa   Python szerint   szerver szerint   eltérés');
     let biggest = 0;
     rows.forEach((row, i) => {
-        const server = models[name](row.features ?? row.scores);
+        const server = models[name](row.features ?? row.scores ?? row.link);
         const difference = Math.abs(server - row.python);
         biggest = Math.max(biggest, difference);
-        const input = row.scores ? `   bemenet: ${Object.entries(row.scores).map(([part, score]) => `${part} ${score}`).join(' + ')}` : '';
-        console.log(`  ${`${i + 1}.`.padEnd(5)} ${row.python.toFixed(6).padStart(16)} ${server.toFixed(6).padStart(17)} ${difference.toFixed(6).padStart(9)} ${difference < ALLOWED ? '✅' : '❌'}${input}`);
+        const input = row.scores ? Object.entries(row.scores).map(([part, score]) => `${part} ${score}`).join(' + ') : row.link ?? '';
+        console.log(`  ${`${i + 1}.`.padEnd(5)} ${row.python.toFixed(6).padStart(16)} ${server.toFixed(6).padStart(17)} ${difference.toFixed(6).padStart(9)} ${difference < ALLOWED ? '✅' : '❌'}   ${input}`);
     });
     if (biggest >= ALLOWED) wrong++;
     console.log(`  → a legnagyobb eltérés: ${biggest.toFixed(6)} ${biggest < ALLOWED ? '(csak kerekítés)' : '(ez már hiba!)'}`);

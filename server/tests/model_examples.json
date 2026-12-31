@@ -37,5 +37,15 @@
     {"scores": {"email": 0.9, "link": 0.1}, "python": 95.4436},
     {"scores": {"sms": 0.1, "link": 0.9}, "python": 99.6451},
     {"scores": {"email": 0}, "python": 1.2067}
+  ],
+  "scoreLink": [
+    {"link": "https://www.google.com", "python": 0.004273},
+    {"link": "https://www.wikipedia.org/wiki/Phishing", "python": 1.2e-05},
+    {"link": "https://www.emag.ro", "python": 0.011358},
+    {"link": "https://accounts.google.com", "python": 0.893818},
+    {"link": "http://otp-biztonsag-ellenorzes.com", "python": 0.719871},
+    {"link": "http://paypal-login.xyz/verify", "python": 0.999635},
+    {"link": "http://secure-account-update.tk/login.php", "python": 0.999535},
+    {"link": "http://192.168.1.1/update-account-verify/login.php", "python": 0.999726}
   ]
 }
