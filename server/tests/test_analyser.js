@@ -1,7 +1,7 @@
-const MESSAGES = require('./messages');
+const MESSAGES = require('../messages');
 
 // Szükséges logikák behívása teszteléshez
-// (Ha futtatod: node server/test_analyser.js)
+// (Ha futtatod: node server/tests/test_analyser.js)
 
 const testCases = [
   {
