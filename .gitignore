@@ -74,3 +74,5 @@ __pycache__/
 *serviceAccount*.json
 *service-account*.json
 machine_learning/.env
+# A letöltött Hugging Face nyelvi modell (470 MB, a szerver magától letölti)
+server/model_cache/

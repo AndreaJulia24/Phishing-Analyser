@@ -10,6 +10,12 @@ const MESSAGES = {
     verdictPhishing: "Adathalász",
     cleanIndicators: "Nem találtunk gyanús indikátort.",
 
+    // A tanított modellek véleménye
+    aiText: (pct) => `Mesterséges intelligencia: a szöveg ${pct}%-ban csalásra hasonlít`,
+    aiLink: (url, pct) => `Mesterséges intelligencia: a link ${pct}%-ban csalásra hasonlít [${url}]`,
+    aiTrustedLink: (url) => `Ismert, nagyon látogatott oldal [${url}]`,
+    aiDangerousLink: "A szöveg ártatlannak tűnik, de a benne lévő link veszélyes",
+
     // URL modul (P1 - P11)
     urlLong: (len) => `Hosszú URL cím (${len} karakter)`,
     urlSubdomains: (count) => `Többszörös aldomain struktúra (${count} aldomain)`,
@@ -65,6 +71,12 @@ const MESSAGES = {
     verdictPhishing: "Phishing",
     cleanIndicators: "No suspicious indicators detected.",
 
+    // The opinion of the trained models
+    aiText: (pct) => `Artificial intelligence: the text looks ${pct}% like a scam`,
+    aiLink: (url, pct) => `Artificial intelligence: the link looks ${pct}% like a scam [${url}]`,
+    aiTrustedLink: (url) => `Well-known, very popular website [${url}]`,
+    aiDangerousLink: "The text looks harmless, but the link in it is dangerous",
+
     // URL module (P1 - P11)
     urlLong: (len) => `Long URL address (${len} characters)`,
     urlSubdomains: (count) => `Multiple subdomain structure (${count} subdomains)`,
@@ -119,6 +131,12 @@ const MESSAGES = {
     verdictSuspicious: "Suspect",
     verdictPhishing: "Phishing",
     cleanIndicators: "Nu s-au identificat indicatori suspecți.",
+
+    // Părerea modelelor antrenate
+    aiText: (pct) => `Inteligență artificială: textul seamănă ${pct}% cu o înșelătorie`,
+    aiLink: (url, pct) => `Inteligență artificială: linkul seamănă ${pct}% cu o înșelătorie [${url}]`,
+    aiTrustedLink: (url) => `Site cunoscut, foarte vizitat [${url}]`,
+    aiDangerousLink: "Textul pare inofensiv, dar linkul din el este periculos",
 
     // Modul URL (P1 - P11)
     urlLong: (len) => `Adresă URL lungă (${len} caractere)`,

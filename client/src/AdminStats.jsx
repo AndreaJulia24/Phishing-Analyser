@@ -2,35 +2,26 @@ import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import './AdminStats.css';
 
+const getVerdictClass = (verdict, score) => {
+  // Elsőként a szerver ítélete számít, így a régi előzmények besorolása sem változik meg
+  const v = String(verdict || '').toLowerCase();
+  if (v.includes('phishing') || v.includes('adathal')) return 'danger';
+  if (v.includes('suspicious') || v.includes('gyan') || v.includes('suspect')) return 'warning';
+  if (v.includes('safe') || v.includes('biztons') || v.includes('sigur')) return 'safe';
+  const numScore = Number(score);
+  if (numScore > 80) return 'danger';
+  if (numScore >= 40) return 'warning';
+  return 'safe';
+};
+
 function AdminStats({ history }) {
   const { t, i18n } = useTranslation();
 
-  const getVerdictClass = (verdict, score) => {
-    const numScore = Number(score);
-    if (!isNaN(numScore) && numScore > 0) {
-      if (numScore > 70) return 'danger';
-      if (numScore > 30) return 'warning';
-      return 'safe';
-    }
-    const v = String(verdict || '').toLowerCase();
-    if (v.includes('phishing') || v.includes('adathal')) return 'danger';
-    if (v.includes('suspicious') || v.includes('gyan') || v.includes('suspect')) return 'warning';
-    return 'safe';
-  };
-
-  // Többnyelvű besorolási címke fordítása az éppen aktív nyelvre (elsődlegesen pontszám alapján)
+  // Többnyelvű besorolási címke fordítása az éppen aktív nyelvre (elsődlegesen a szerver ítélete alapján)
   const getVerdictLabel = (verdict, score) => {
-    const numScore = Number(score);
-    if (!isNaN(numScore) && numScore > 0) {
-      if (numScore > 70) return t('verdict_phishing');
-      if (numScore > 30) return t('verdict_suspicious');
-      return t('verdict_safe');
-    }
-    const v = String(verdict || '').toLowerCase();
-    if (v.includes('phishing') || v.includes('adathal')) return t('verdict_phishing');
-    if (v.includes('suspicious') || v.includes('gyan') || v.includes('suspect')) return t('verdict_suspicious');
-    if (v.includes('safe') || v.includes('biztons') || v.includes('sigur')) return t('verdict_safe');
-    return verdict || '';
+    if (!verdict && !score) return '';
+    const labels = { danger: 'verdict_phishing', warning: 'verdict_suspicious', safe: 'verdict_safe' };
+    return t(labels[getVerdictClass(verdict, score)]);
   };
 
   const stats = useMemo(() => {
@@ -57,10 +48,10 @@ function AdminStats({ history }) {
       const r = Number(item.risk_score || 0);
       riskSum += r;
 
-      const v = String(item.verdict || '').toLowerCase();
-      if (r > 70 || v.includes('phishing') || v.includes('adathal')) {
+      const verdictClass = getVerdictClass(item.verdict, r);
+      if (verdictClass === 'danger') {
         phishingCount++;
-      } else if (r > 30 || v.includes('suspicious') || v.includes('gyan') || v.includes('suspect')) {
+      } else if (verdictClass === 'warning') {
         suspiciousCount++;
       } else {
         safeCount++;

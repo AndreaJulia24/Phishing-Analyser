@@ -427,5 +427,5 @@ module.exports = {
     isPhoneNumber, isEmailFormat, countRepeatedPatterns,
     isShortenedUrl, hasSuspiciousTld, isKnownDomain, countDigitRatio, countPathDepth,
     countExclamations, hasMoneyAmount, hasPhoneNumber,
-    urlFeatureVector, textFeatureVector
+    popularity, isFreeHosting, isTrustedSite, urlFeatureVector, textFeatureVector
 };

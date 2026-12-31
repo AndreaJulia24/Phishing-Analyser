@@ -9,21 +9,21 @@ const testCases = [
     input: "SÜRGŐS! A bankszámláját zároltuk gyanús tranzakció miatt. Lépjen be azonnal: http://otp-biztonsag-ellenorzes.com",
     lang: "hu",
     expectedVerdict: ["Gyanús", "Adathalász"],
-    minScore: 30
+    minScore: 40
   },
   {
     name: "2. Nemzetközi hívószám (+234 Nigéria) angol nyelven",
     input: "+234 801 234 5678",
     lang: "en",
     expectedVerdict: ["Suspicious", "Phishing"],
-    minScore: 35
+    minScore: 40
   },
   {
     name: "3. Tiszta, biztonságos URL román nyelven",
     input: "https://www.google.com",
     lang: "ro",
     expectedVerdict: ["Sigur"],
-    maxScore: 30
+    maxScore: 39.99
   },
   {
     name: "4. Kifejezetten adathalász IP-cím gyanús paraméterekkel",
@@ -31,6 +31,34 @@ const testCases = [
     lang: "en",
     expectedVerdict: ["Phishing", "Suspicious"],
     minScore: 50
+  },
+  {
+    name: "5. Kedves szöveg, de csaló link: soha nem lehet biztonságos",
+    input: "Lunch on Friday\nHi Anna, are you free for lunch on Friday? I found a nice place near the office. See you, Tom www.paypal-login.xyz/verify",
+    lang: "en",
+    expectedVerdict: ["Phishing", "Suspicious"],
+    minScore: 40
+  },
+  {
+    name: "6. Megbízható oldal belépő oldala nem csalás",
+    input: "https://accounts.google.com",
+    lang: "hu",
+    expectedVerdict: ["Biztonságos"],
+    maxScore: 39.99
+  },
+  {
+    name: "7. Hétköznapi magyar levél",
+    input: "Pénteki ebéd\nSzia Anna, ráérsz pénteken ebédelni? Találtam egy jó helyet az iroda mellett. Üdv, Tamás",
+    lang: "hu",
+    expectedVerdict: ["Biztonságos"],
+    maxScore: 39.99
+  },
+  {
+    name: "8. Csaló levél franciául: olyan nyelven, amelyre nincs szabály",
+    input: "Compte suspendu\nVotre compte a été suspendu. Vérifiez votre mot de passe immédiatement, sinon il sera supprimé.",
+    lang: "ro",
+    expectedVerdict: ["Phishing"],
+    minScore: 80
   }
 ];
 

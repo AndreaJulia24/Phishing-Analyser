@@ -48,9 +48,9 @@ The system relies on rule-based, deterministic heuristics (White-Box methodology
 
 ### 5. Explainable AI (XAI) & Threat Classification
 * **Score-First Normalization:** Scaled from $0\text{--}100\text{ points}$ with detailed category breakdowns (URL, Text, Phone, Sender).
-* **Safe (Biztonságos / Sigur):** $0\text{--}30\text{ points}$ (Green indicator badge)
-* **Suspicious (Gyanús / Suspect):** $31\text{--}70\text{ points}$ (Yellow indicator badge)
-* **Phishing (Adathalász / Phishing):** $71\text{--}100\text{ points}$ (Red indicator badge)
+* **Safe (Biztonságos / Sigur):** below $40\text{ points}$ (Green indicator badge)
+* **Suspicious (Gyanús / Suspect):** $40\text{--}80\text{ points}$ (Yellow indicator badge)
+* **Phishing (Adathalász / Phishing):** above $80\text{ points}$ (Red indicator badge)
 * **Traceable Reasoning:** Transparent, bulleted XAI explanations detailing why each heuristic rule fired.
 
 ### 6. Trilingual Internationalization (HU, EN, RO)
@@ -102,7 +102,7 @@ phishing-analyser/
 │   │   └── suspicious_keywords.json # Lexicons for psychological & financial indicators
 │   ├── index.js                # Express API server & deterministic heuristic engine
 │   ├── messages.js             # Multilingual XAI explanation generator (HU, EN, RO)
-│   ├── test_analyser.js        # Automated CLI test suite
+│   ├── tests/                  # Automated CLI tests
 │   └── package.json
 └── README.md
 ```
@@ -195,7 +195,7 @@ The heuristic engine and its multilingual explanation outputs are validated usin
 Ensure the backend server is running (`node index.js`), then execute in a new terminal:
 
 ```bash
-node server/test_analyser.js
+node server/tests/test_analyser.js
 ```
 
 The test runner validates the following scenarios:
