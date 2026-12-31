@@ -47,5 +47,23 @@
     {"link": "http://paypal-login.xyz/verify", "python": 0.999635},
     {"link": "http://secure-account-update.tk/login.php", "python": 0.999535},
     {"link": "http://192.168.1.1/update-account-verify/login.php", "python": 0.999726}
+  ],
+  "scoreEmail": [
+    {"text": "Your account has been suspended\nDear customer, we detected unusual activity in your account. Please verify your password within 24 hours or your account will be closed. Click here to confirm your identity.", "python": 0.99999},
+    {"text": "Fiókját felfüggesztettük\nTisztelt Ügyfelünk! Szokatlan tevékenységet észleltünk a fiókjában. Kérjük, 24 órán belül erősítse meg a jelszavát, különben a fiókját azonnal zároljuk. Kattintson ide a megerősítéshez.", "python": 0.998539},
+    {"text": "Compte suspendu\nCher client, votre compte bancaire a été suspendu. Confirmez votre mot de passe et votre numéro de carte dans les 24 heures, sinon le compte sera fermé.", "python": 0.999632},
+    {"text": "Ha ganado un premio\nEnhorabuena, ha ganado 500.000 euros en nuestra lotería. Envíe su nombre y su número de cuenta para recibir el dinero hoy mismo.", "python": 0.996981},
+    {"text": "Pénteki ebéd\nSzia Anna, ráérsz pénteken ebédelni? Elmehetnénk az új helyre az iroda mellett. Írd meg, mikor jó neked. Üdv, Péter", "python": 0.047373},
+    {"text": "Lunch on Friday\nHi Anna, are you free for lunch on Friday? We could go to the new place near the office. Let me know what time works for you. Best, Peter", "python": 0.036424},
+    {"text": "Meeting moved\nHi team, the client asked us to move the meeting from 2 pm to 4 pm. The room stays the same. See you there, Victoria", "python": 0.00045},
+    {"text": "Partita domani\nCiao ragazzi, giochiamo domani alle cinque? Io porto il pallone. A domani, Marco", "python": 0.080642}
+  ],
+  "scoreSms": [
+    {"text": "Your parcel is waiting. Pay the 1.99 customs fee now to receive it: click the link", "python": 0.977913},
+    {"text": "URGENT! You have won a 1000 prize. Call 09061701461 now to claim", "python": 0.999873},
+    {"text": "Csomagja várakozik. Fizesse be most a 890 Ft vámdíjat, különben visszaküldjük", "python": 6.5e-05},
+    {"text": "Hey, running 10 minutes late, order me a coffee please", "python": 6.8e-05},
+    {"text": "Mum, can you pick me up from training at 6?", "python": 2e-05},
+    {"text": "Your dentist appointment is tomorrow at 9:30. See you then.", "python": 0.000522}
   ]
 }

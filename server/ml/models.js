@@ -53,6 +53,7 @@ function loadFinalNet(file) {
 
 module.exports = {
     MODEL_DIR,
+    meaningReaders: readJson('meaning_readers.json'),
     emailModel: loadXgboost('email_xgb_meaning.json'),
     smsModel: loadXgboost('sms_xgb_meaning.json'),
     linkModel: loadXgboost('url_xgb.json'),
